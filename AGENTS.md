@@ -24,14 +24,15 @@ Version info is injected with `-ldflags "-X main.version=… -X main.commit=…"
 ```
 cmd/mangathr/       Cobra commands, one file per area. Thin: flags → prompts (ui) → core → render.
 internal/
-  core/             All behaviour: Download, Track, Untrack, Tracked, Update, Sync. App holds config,
+  core/             All behaviour: Download, Track, Untrack, Tracked, Update, Sync, Convert (backlog). App holds config,
                     source instances, downloader, hook dispatcher and a lazily opened store.
   config/           Load(path, sets, environ): YAML → env (MANGATHR_*) → --set, on one yaml.Node tree.
                     Decode() matches keys case-insensitively and rejects unknown keys.
   source/           Source/Trackable/Connection interfaces, registry, shared chapter helpers
                     (FilterGroups, Unseen, Select, SortKey, Label).
     mangadex/ cubari/ mangaplus/   implementations; all/ blank-imports them.
-  download/         Downloader: pages → .part cbz/dir → rename. Filename templates (Name, Clean).
+  download/         Downloader: pages → (convert) → .part cbz/dir → rename. Filename templates (Name, Clean).
+  convert/          Runs pages through the user's own encoder (download.convert); size Stats. No encoders shipped.
   metadata/         Agent registry: comicinfo, json.
   hook/             Dispatcher (event filter, aggregate, fireIfEmpty, abortOnError) + types: discord, webhook, exec.
   store/            Thin ent wrapper: Open (migrate), List, Find, Track, MarkSeen, Untrack.
@@ -77,7 +78,13 @@ Nothing else needs to change: config validation, `sources`, `search`, `download`
 3. Implement only `Send(ctx, data any)`. The dispatcher handles events, aggregation and error policy. `data` is a `hook.Context` or a `hook.Aggregate`.
 4. Document it in README "Hooks".
 
+Template funcs available to every hook (`bytes`) live in `funcs` in `hook.go`.
+
 New **events** go in the `events` list in `hook.go` and are fired from `core`.
+
+## Conversion
+
+`download.convert` is generic: mangathr knows no encoder flags. One `convert.Converter` lives on `core.App` and is shared by the downloader and `mangathr convert`, so `workers` caps encoders process-wide. Don't create a second Converter. Tests fake the encoder with `sh -c` (download, core) or by re-executing the test binary (convert).
 
 ## Conventions
 

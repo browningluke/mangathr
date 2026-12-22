@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/browningluke/mangathr/v3/internal/config"
+	"github.com/browningluke/mangathr/v3/internal/convert"
 	"github.com/browningluke/mangathr/v3/internal/httpx"
 	"github.com/browningluke/mangathr/v3/internal/metadata"
 	"github.com/browningluke/mangathr/v3/internal/source"
@@ -27,16 +28,18 @@ var ErrExists = errors.New("already downloaded")
 
 type Downloader struct {
 	cfg   config.Download
-	agent *metadata.Agent // nil = no metadata
+	agent *metadata.Agent    // nil = no metadata
+	conv  *convert.Converter // nil = store pages as downloaded
 	http  *httpx.Client
 }
 
-func New(cfg config.Download) (*Downloader, error) {
+// New builds a downloader. conv (may be nil) is shared so its worker cap holds process-wide.
+func New(cfg config.Download, conv *convert.Converter) (*Downloader, error) {
 	a, err := metadata.Get(cfg.Metadata.Agent)
 	if err != nil {
 		return nil, err
 	}
-	return &Downloader{cfg: cfg, agent: a, http: httpx.New(0, cfg.Retries)}, nil
+	return &Downloader{cfg: cfg, agent: a, conv: conv, http: httpx.New(0, cfg.Retries)}, nil
 }
 
 // Job is one chapter to download.
@@ -62,27 +65,28 @@ func (d *Downloader) Path(j Job) string {
 	return p
 }
 
-// Chapter fetches pages and writes j's chapter, returning its path. progress
-// (may be nil) is called once per finished page.
-func (d *Downloader) Chapter(ctx context.Context, pages []source.Page, j Job, progress func()) (string, error) {
+// Chapter fetches pages and writes j's chapter, returning its path and page
+// size stats. progress (may be nil) is called once per finished page.
+func (d *Downloader) Chapter(ctx context.Context, pages []source.Page, j Job, progress func()) (string, convert.Stats, error) {
+	var st convert.Stats
 	final := d.Path(j)
 	if _, err := os.Stat(final); err == nil {
-		return final, ErrExists
+		return final, st, ErrExists
 	}
 	if len(pages) == 0 {
-		return "", errors.New("chapter has no pages")
+		return "", st, errors.New("chapter has no pages")
 	}
 	if err := os.MkdirAll(j.Dir, 0o755); err != nil {
-		return "", err
+		return "", st, err
 	}
 
 	part := final + ".part"
-	w, err := d.open(part)
+	w, err := OpenWriter(part, d.cfg.Format)
 	if err != nil {
-		return "", err
+		return "", st, err
 	}
-	err = d.write(ctx, w, pages, j, progress)
-	if cerr := w.close(); err == nil {
+	st, err = d.write(ctx, w, pages, j, progress)
+	if cerr := w.Close(); err == nil {
 		err = cerr
 	}
 	if err == nil {
@@ -92,7 +96,7 @@ func (d *Downloader) Chapter(ctx context.Context, pages []source.Page, j Job, pr
 		if d.cfg.CleanupOnError || ctx.Err() != nil {
 			os.RemoveAll(part)
 		}
-		return "", err
+		return "", st, err
 	}
 
 	if d.agent != nil && d.cfg.Metadata.Location != "internal" {
@@ -101,29 +105,30 @@ func (d *Downloader) Chapter(ctx context.Context, pages []source.Page, j Job, pr
 			err = os.WriteFile(filepath.Join(j.Dir, j.name()+d.agent.Ext), b, 0o644)
 		}
 		if err != nil {
-			return final, fmt.Errorf("external metadata: %w", err)
+			return final, st, fmt.Errorf("external metadata: %w", err)
 		}
 	}
-	return final, nil
+	return final, st, nil
 }
 
 func (d *Downloader) render(j Job, pages int) ([]byte, error) {
 	return d.agent.Render(metadata.Info{Series: j.Series, Source: j.Source, Chapter: j.Chapter, Pages: pages})
 }
 
-func (d *Downloader) write(ctx context.Context, w writer, pages []source.Page, j Job, progress func()) error {
+func (d *Downloader) write(ctx context.Context, w Writer, pages []source.Page, j Job, progress func()) (convert.Stats, error) {
+	var total convert.Stats
 	if d.agent != nil && d.cfg.Metadata.Location != "external" {
 		b, err := d.render(j, len(pages))
 		if err != nil {
-			return err
+			return total, err
 		}
-		if err := w.add(d.agent.File, b); err != nil {
-			return err
+		if err := w.Add(d.agent.File, b); err != nil {
+			return total, err
 		}
 	}
 
 	width := len(strconv.Itoa(len(pages)))
-	var mu sync.Mutex // progress is called from page goroutines; serialise it for the caller
+	var mu sync.Mutex // guards total and progress, which page goroutines share
 	g, ctx := errgroup.WithContext(ctx)
 	g.SetLimit(d.cfg.Pages)
 	for i, p := range pages {
@@ -145,7 +150,14 @@ func (d *Downloader) write(ctx context.Context, w writer, pages []source.Page, j
 				}
 			}
 			name := fmt.Sprintf("%0*d%s", width, i+1, ext(b))
-			if err := w.add(name, b); err != nil {
+			name, b, st, err := d.page(ctx, name, b)
+			mu.Lock()
+			total.Add(st)
+			mu.Unlock()
+			if err != nil {
+				return fmt.Errorf("page %d: %w", i+1, err)
+			}
+			if err := w.Add(name, b); err != nil {
 				return err
 			}
 			if progress != nil {
@@ -156,7 +168,15 @@ func (d *Downloader) write(ctx context.Context, w writer, pages []source.Page, j
 			return nil
 		})
 	}
-	return g.Wait()
+	err := g.Wait()
+	return total, err
+}
+
+func (d *Downloader) page(ctx context.Context, name string, b []byte) (string, []byte, convert.Stats, error) {
+	if d.conv == nil {
+		return name, b, convert.Stats{Pages: 1, Before: int64(len(b)), After: int64(len(b))}, nil
+	}
+	return d.conv.Page(ctx, name, b)
 }
 
 func ext(b []byte) string {
@@ -173,18 +193,19 @@ func ext(b []byte) string {
 	return ".jpg"
 }
 
-// writer abstracts cbz vs directory output. add must be safe for concurrent use.
-type writer interface {
-	add(name string, b []byte) error
-	close() error
+// Writer is a chapter being written: a cbz or a directory. Add is safe for concurrent use.
+type Writer interface {
+	Add(name string, b []byte) error
+	Close() error
 }
 
-func (d *Downloader) open(part string) (writer, error) {
-	os.RemoveAll(part) // stale from an interrupted run
-	if d.cfg.Format == "dir" {
-		return dirWriter(part), os.MkdirAll(part, 0o755)
+// OpenWriter starts a chapter at path (format "cbz" or "dir"), replacing any stale one.
+func OpenWriter(path, format string) (Writer, error) {
+	os.RemoveAll(path) // stale from an interrupted run
+	if format == "dir" {
+		return dirWriter(path), os.MkdirAll(path, 0o755)
 	}
-	f, err := os.Create(part)
+	f, err := os.Create(path)
 	if err != nil {
 		return nil, err
 	}
@@ -193,10 +214,10 @@ func (d *Downloader) open(part string) (writer, error) {
 
 type dirWriter string
 
-func (d dirWriter) add(name string, b []byte) error {
+func (d dirWriter) Add(name string, b []byte) error {
 	return os.WriteFile(filepath.Join(string(d), name), b, 0o644)
 }
-func (dirWriter) close() error { return nil }
+func (dirWriter) Close() error { return nil }
 
 type zipWriter struct {
 	mu sync.Mutex
@@ -204,7 +225,7 @@ type zipWriter struct {
 	z  *zip.Writer
 }
 
-func (z *zipWriter) add(name string, b []byte) error {
+func (z *zipWriter) Add(name string, b []byte) error {
 	z.mu.Lock()
 	defer z.mu.Unlock()
 	// Images are already compressed; Store avoids wasting CPU.
@@ -216,6 +237,6 @@ func (z *zipWriter) add(name string, b []byte) error {
 	return err
 }
 
-func (z *zipWriter) close() error {
+func (z *zipWriter) Close() error {
 	return errors.Join(z.z.Close(), z.f.Close())
 }

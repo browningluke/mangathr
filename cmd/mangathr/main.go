@@ -65,7 +65,7 @@ func root() *cobra.Command {
 	f.StringVarP(&global.logLevel, "log-level", "l", "", "debug|info|warn|error|off (default from config: warn)")
 
 	cmd.AddCommand(downloadCmd(), searchCmd(), trackCmd(), untrackCmd(), listCmd(),
-		updateCmd(), syncCmd(), configCmd(), sourcesCmd())
+		updateCmd(), syncCmd(), convertCmd(), configCmd(), sourcesCmd())
 	return cmd
 }
 

@@ -14,6 +14,8 @@ import (
 	"text/template"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/browningluke/mangathr/v3/internal/convert"
 )
 
 const (
@@ -37,6 +39,9 @@ type Manga struct{ Title, Source string }
 type Chapter struct {
 	Num, Title, Path, Lang, Groups string
 	Count                          int // chapters downloaded (1 for download.chapter)
+	// Page bytes before/after download.convert. For update.success: the manga's
+	// totals (0 when conversion is off).
+	SizeBefore, SizeAfter int64
 }
 
 type Error struct{ Message string }
@@ -46,6 +51,7 @@ type Aggregate struct {
 	Event                                string
 	Items                                []Context
 	ChapterCount, ErrorCount, MangaCount int
+	SizeBefore, SizeAfter                int64
 }
 
 // Sender delivers rendered data (a Context or an Aggregate).
@@ -163,6 +169,8 @@ func (d *Dispatcher) Flush(ctx context.Context) error {
 		for _, c := range buf {
 			a.Event = c.Event
 			a.ChapterCount += c.Chapter.Count
+			a.SizeBefore += c.Chapter.SizeBefore
+			a.SizeAfter += c.Chapter.SizeAfter
 			if c.Error != nil {
 				a.ErrorCount++
 			}
@@ -189,9 +197,11 @@ func (h *hook) send(ctx context.Context, data any) error {
 	return nil
 }
 
+var funcs = template.FuncMap{"bytes": convert.Bytes} // {{ bytes .SizeAfter }} → "2.6 MB"
+
 // Template parses a text/template, naming errors after field.
 func Template(field, s string) (*template.Template, error) {
-	t, err := template.New(field).Option("missingkey=error").Parse(s)
+	t, err := template.New(field).Option("missingkey=error").Funcs(funcs).Parse(s)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", field, err)
 	}

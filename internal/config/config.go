@@ -59,6 +59,19 @@ type Download struct {
 		Agent    string `yaml:"agent"`
 		Location string `yaml:"location"`
 	} `yaml:"metadata"`
+	Convert Convert `yaml:"convert"`
+}
+
+// Convert runs each page through an external encoder (cjxl, avifenc, cwebp…) before it's stored.
+type Convert struct {
+	Command string   `yaml:"command"` // empty = off
+	Args    []string `yaml:"args"`    // {in}, {out}, {threads} are substituted
+	Ext     string   `yaml:"ext"`
+	Inputs  []string `yaml:"inputs"` // page extensions to convert; ["*"] = all
+	Workers int      `yaml:"workers"`
+	Threads int      `yaml:"threads"`
+	OnError string   `yaml:"onError"` // fail | keep_original
+	Keep    string   `yaml:"keep"`    // always | smaller
 }
 
 type Update struct {
@@ -105,6 +118,13 @@ func Default() Config {
 	c.Download.CleanupOnError = true
 	c.Download.Metadata.Agent = "comicinfo"
 	c.Download.Metadata.Location = "internal"
+	c.Download.Convert = Convert{
+		Args:    []string{"-e", "9", "--lossless_jpeg=1", "-d", "0", "--num_threads={threads}", "{in}", "{out}"},
+		Ext:     ".jxl",
+		Inputs:  []string{".jpg", ".png"},
+		Workers: 1, Threads: 1,
+		OnError: "fail", Keep: "always",
+	}
 
 	c.Update.Concurrency = 1
 	return c
@@ -230,6 +250,28 @@ func (c *Config) validate() error {
 	}
 	if c.Download.Retries < 0 {
 		errs = append(errs, errors.New("download.retries: must not be negative"))
+	}
+	if cv := c.Download.Convert; cv.Command != "" {
+		joined := strings.Join(cv.Args, " ")
+		if !strings.Contains(joined, "{in}") || !strings.Contains(joined, "{out}") {
+			errs = append(errs, errors.New("download.convert.args: must contain {in} and {out}"))
+		}
+		if !strings.HasPrefix(cv.Ext, ".") {
+			errs = append(errs, errors.New("download.convert.ext: must start with \".\" (e.g. .jxl)"))
+		}
+		if len(cv.Inputs) == 0 {
+			errs = append(errs, errors.New(`download.convert.inputs: must not be empty (use ["*"] for every page)`))
+		}
+		for _, in := range cv.Inputs {
+			if in != "*" && !strings.HasPrefix(in, ".") {
+				errs = append(errs, fmt.Errorf(`download.convert.inputs: %q must be "*" or start with "."`, in))
+			}
+		}
+		if cv.Workers < 1 || cv.Threads < 1 {
+			errs = append(errs, errors.New("download.convert.workers/threads: must be at least 1"))
+		}
+		oneOf(&errs, "download.convert.onError", cv.OnError, "fail", "keep_original")
+		oneOf(&errs, "download.convert.keep", cv.Keep, "always", "smaller")
 	}
 	if c.Update.Concurrency < 1 {
 		errs = append(errs, errors.New("update.concurrency: must be at least 1"))

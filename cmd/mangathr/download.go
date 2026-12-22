@@ -68,8 +68,17 @@ func downloadCmd() *cobra.Command {
 			if dir == "" {
 				dir = filepath.Join(a.Cfg.Download.Path, download.Clean(m.Title))
 			}
+			if !o.dryRun {
+				if err := a.Conv.Check(); err != nil {
+					return err
+				}
+			}
 			fmt.Fprintf(a.Out, "%s: %d chapter(s) → %s\n", m.Title, len(chs), dir)
-			if n := core.Failed(a.Download(ctx, a.Out, s, m.Title, dir, chs, core.DownloadOpts{DryRun: o.dryRun, Bars: true})); n > 0 {
+			rs := a.Download(ctx, a.Out, s, m.Title, dir, chs, core.DownloadOpts{DryRun: o.dryRun, Bars: true})
+			if st, ok := core.Sizes(rs); ok {
+				fmt.Fprintln(a.Out, core.SizeSummary(st))
+			}
+			if n := core.Failed(rs); n > 0 {
 				return fmt.Errorf("%d chapter(s) failed", n)
 			}
 			return a.Hooks.Flush(ctx)

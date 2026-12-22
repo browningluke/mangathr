@@ -33,6 +33,18 @@ download:
   metadata:
     agent: comicinfo           # comicinfo | json | none
     location: internal         # internal (in the archive) | external (beside it) | both
+  # Re-encode pages with your own encoder before storing them (mangathr ships none).
+  # Also used by `mangathr convert <path>` for chapters already downloaded.
+  convert:
+    command: ""                # off when empty; e.g. cjxl, avifenc, cwebp
+    # {in} {out} {threads} are substituted. Default: lossless JPEG XL (JPEGs recompressed losslessly).
+    args: ["-e", "9", "--lossless_jpeg=1", "-d", "0", "--num_threads={threads}", "{in}", "{out}"]
+    ext: .jxl                  # extension of converted pages
+    inputs: [.jpg, .png]       # page types to convert; ["*"] = all (pages already in ext are never re-encoded)
+    workers: 1                 # encoders running at once, process-wide (update -j included)
+    threads: 1                 # value of {threads}; cores used ~ workers x threads
+    onError: fail              # fail (chapter fails, retried next update) | keep_original
+    keep: always               # always | smaller (store the output only if it's smaller)
 
 update:
   concurrency: 1               # manga checked in parallel (update -j)

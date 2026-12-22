@@ -38,6 +38,11 @@ Exits non-zero if any manga or chapter failed.`,
 				jobs = a.Cfg.Update.Concurrency
 			}
 
+			if !o.dryRun {
+				if err := a.Conv.Check(); err != nil {
+					return err
+				}
+			}
 			reports := a.Update(ctx, ms, jobs, o.dryRun)
 			flushErr := a.Hooks.Flush(ctx)
 
@@ -59,6 +64,13 @@ Exits non-zero if any manga or chapter failed.`,
 					verb = "would download"
 				}
 				fmt.Fprintf(a.Out, "\nChecked %d, found %d new, %s %d, %d with errors\n", len(reports), found, verb, got, failed)
+				var all []core.Result
+				for _, r := range reports {
+					all = append(all, r.Results...)
+				}
+				if st, ok := core.Sizes(all); ok {
+					fmt.Fprintln(a.Out, core.SizeSummary(st))
+				}
 			}
 			if failed > 0 {
 				return errors.Join(fmt.Errorf("%w (%d manga)", core.ErrFailures, failed), flushErr)

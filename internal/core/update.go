@@ -115,6 +115,9 @@ func (a *App) updateOne(ctx context.Context, w io.Writer, m *store.Manga, bars, 
 		return fail(fmt.Errorf("%d of %d chapters failed", n, r.New))
 	}
 	hc.Chapter.Count = len(done)
+	if st, ok := Sizes(r.Results); ok {
+		hc.Chapter.SizeBefore, hc.Chapter.SizeAfter = st.Before, st.After
+	}
 	if err := a.Hooks.Fire(ctx, hook.UpdateSuccess, hc); err != nil {
 		r.Err = err.Error()
 	}

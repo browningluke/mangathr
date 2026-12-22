@@ -19,7 +19,7 @@ The CLI and the config file did change. Here's what to update.
 | `config -p` / `-s` / `-e` | `config path` / `config show` / `config edit` (plus `config init`) |
 | `version` | `--version` |
 | `--override a.b=c` | `--set a.b=c` (repeatable), or env `MANGATHR_A_B=c` |
-| — | `search`, `sync`, `sources` (new) |
+| — | `search`, `sync`, `sources`, `convert` (new) |
 
 The source is now a positional argument. Names are case-insensitive: `mangadex`, `cubari`, `mangaplus`.
 
@@ -73,6 +73,11 @@ Webhook `successCode` now defaults to "any 2xx" rather than exactly 200. `update
 ## Docker
 
 The image no longer detects that it's running in a container. It sets `MANGATHR_CONFIG=/config/config`, `MANGATHR_DATA=/data` and `MANGATHR_DATABASE_SQLITE_PATH=/config/db.sqlite`, which are the same paths as before, so existing volume mounts keep working. In `docker-compose.yml`, the command stays `update`.
+
+## New in v3
+
+- `download.convert` + `mangathr convert`: re-encode pages with your own encoder (e.g. lossless JPEG XL). See the README's Conversion section.
+- `search`, `sync`, `sources`, `--json`, `update -j`.
 
 ## Removed
 

@@ -163,3 +163,14 @@ func TestExec(t *testing.T) {
 		t.Errorf("got %q", b)
 	}
 }
+
+func TestBytesFunc(t *testing.T) {
+	tm, err := Template("t", "{{ bytes .Chapter.SizeBefore }} → {{ bytes .Chapter.SizeAfter }}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Render(tm, Context{Chapter: Chapter{SizeBefore: 4_100_000, SizeAfter: 999}})
+	if err != nil || got != "4.1 MB → 999 B" {
+		t.Fatalf("%q %v", got, err)
+	}
+}

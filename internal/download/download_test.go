@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/browningluke/mangathr/v3/internal/config"
+	"github.com/browningluke/mangathr/v3/internal/convert"
 	"github.com/browningluke/mangathr/v3/internal/source"
 )
 
@@ -56,7 +57,7 @@ func setup(t *testing.T, mutate func(*config.Download)) (*Downloader, []source.P
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	d, err := New(cfg)
+	d, err := New(cfg, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func setup(t *testing.T, mutate func(*config.Download)) (*Downloader, []source.P
 func TestCBZInternalMetadata(t *testing.T) {
 	d, pages, j := setup(t, nil)
 	n := 0
-	path, err := d.Chapter(context.Background(), pages, j, func() { n++ })
+	path, _, err := d.Chapter(context.Background(), pages, j, func() { n++ })
 	if err != nil || n != 10 || filepath.Base(path) != "001.cbz" {
 		t.Fatalf("%s %v n=%d", path, err, n)
 	}
@@ -88,7 +89,7 @@ func TestCBZInternalMetadata(t *testing.T) {
 	if len(names) != 11 || names[0] != "01.png" || names[10] != "ComicInfo.xml" {
 		t.Fatalf("zip contents: %v", names)
 	}
-	if _, err := d.Chapter(context.Background(), pages, j, nil); !errors.Is(err, ErrExists) {
+	if _, _, err := d.Chapter(context.Background(), pages, j, nil); !errors.Is(err, ErrExists) {
 		t.Fatalf("second run: %v", err)
 	}
 }
@@ -97,7 +98,7 @@ func TestDirExternalMetadata(t *testing.T) {
 	d, pages, j := setup(t, func(c *config.Download) {
 		c.Format, c.Metadata.Agent, c.Metadata.Location = "dir", "json", "both"
 	})
-	path, err := d.Chapter(context.Background(), pages, j, nil)
+	path, _, err := d.Chapter(context.Background(), pages, j, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,11 +112,46 @@ func TestDirExternalMetadata(t *testing.T) {
 func TestFailureCleansUp(t *testing.T) {
 	d, pages, j := setup(t, func(c *config.Download) { c.Retries = 0 })
 	pages[3].URL = pages[3].URL[:len(pages[3].URL)-2] + "/bad"
-	if _, err := d.Chapter(context.Background(), pages, j, nil); err == nil {
+	if _, _, err := d.Chapter(context.Background(), pages, j, nil); err == nil {
 		t.Fatal("want error")
 	}
 	entries, _ := os.ReadDir(j.Dir)
 	if len(entries) != 0 {
+		t.Fatalf("left behind: %v", entries)
+	}
+}
+
+// fakeEncoder is a shell one-liner standing in for cjxl: script gets $0=in, $1=out.
+func fakeEncoder(script string) *convert.Converter {
+	cfg := config.Default().Download.Convert
+	cfg.Command, cfg.Args = "sh", []string{"-c", script, "{in}", "{out}"}
+	return convert.New(cfg)
+}
+
+func TestConvertPages(t *testing.T) {
+	d, pages, j := setup(t, nil)
+	d.conv = fakeEncoder(`head -c 6 "$0" > "$1"`) // 12-byte png → 6 bytes
+	path, st, err := d.Chapter(context.Background(), pages, j, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st != (convert.Stats{Pages: 10, Converted: 10, Before: 120, After: 60}) {
+		t.Fatalf("stats: %+v", st)
+	}
+	z, _ := zip.OpenReader(path)
+	defer z.Close()
+	if z.File[1].Name != "01.jxl" || z.File[1].UncompressedSize64 != 6 {
+		t.Fatalf("first page: %s (%d bytes)", z.File[1].Name, z.File[1].UncompressedSize64)
+	}
+}
+
+func TestConvertFailureFailsChapter(t *testing.T) {
+	d, pages, j := setup(t, nil)
+	d.conv = fakeEncoder(`exit 3`)
+	if _, st, err := d.Chapter(context.Background(), pages, j, nil); err == nil || st.Failed == 0 {
+		t.Fatalf("want failure, got %v %+v", err, st)
+	}
+	if entries, _ := os.ReadDir(j.Dir); len(entries) != 0 {
 		t.Fatalf("left behind: %v", entries)
 	}
 }

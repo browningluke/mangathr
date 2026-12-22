@@ -18,6 +18,7 @@ $ mangathr update
 - [Hooks](#hooks)
 - [Databases](#databases)
 - [Metadata](#metadata)
+- [Conversion](#conversion)
 
 ## Installation
 
@@ -42,6 +43,7 @@ mangathr untrack  [title|id]...             Stop tracking (downloaded files are 
 mangathr list     [filter]...               List tracked manga
 mangathr update   [title|id]...             Download new chapters of tracked manga
 mangathr sync                               Track the manga your source accounts follow
+mangathr convert  <path>...                 Re-encode downloaded chapters (see Conversion)
 mangathr config   path|show|init|edit       Manage the config file
 mangathr sources                            List sources and what they support
 
@@ -101,6 +103,7 @@ download:
   pageDelay: 50ms
   cleanupOnError: true
   metadata: { agent: comicinfo, location: internal }
+  convert: { command: "", ... }         # see Conversion
 update:
   concurrency: 1                        # manga checked in parallel (update -j)
 sources: { ... }                        # see Sources
@@ -197,9 +200,10 @@ Template data for a single event:
 ```
 .Event  .Manga.Title  .Manga.Source
 .Chapter.Num  .Chapter.Title  .Chapter.Path  .Chapter.Lang  .Chapter.Groups  .Chapter.Count
+.Chapter.SizeBefore  .Chapter.SizeAfter   (page bytes before/after conversion; update.success: the manga's totals)
 .Error.Message        (only on update.error; check with {{ with .Error }})
 ```
-With `aggregate: true`, templates get `.Items` (a list of the above) plus `.ChapterCount`, `.ErrorCount`, `.MangaCount` and `.Event`.
+With `aggregate: true`, templates get `.Items` (a list of the above) plus `.ChapterCount`, `.ErrorCount`, `.MangaCount`, `.SizeBefore`, `.SizeAfter` and `.Event`. Format sizes with `{{ bytes .SizeAfter }}` (→ `2.6 MB`).
 
 ```yaml
 hooks:
@@ -284,3 +288,49 @@ MANGATHR_DATABASE_POSTGRES_PASSWORD=secret mangathr --set database.driver=postgr
   </ComicInfo>
   ```
 - **json**: writes `metadata.json` with the series, source, title, page count and every chapter field.
+
+## Conversion
+
+mangathr can run every page through an image encoder before storing it, e.g. to shrink a library with lossless JPEG XL. **Encoders aren't bundled:** install the one you want (`cjxl` from libjxl, `avifenc` from libavif, `cwebp` from libwebp) and point `download.convert.command` at it. Any tool that takes an input path and an output path works.
+
+```yaml
+download:
+  convert:
+    command: cjxl
+    args: ["-e", "9", "--lossless_jpeg=1", "-d", "0", "--num_threads={threads}", "{in}", "{out}"]
+    ext: .jxl
+    inputs: [.jpg, .png]   # ["*"] = every page; pages already in `ext` are never re-encoded
+    workers: 2             # encoders running at once, across the whole process
+    threads: 2             # substituted into {threads}; cores used ≈ workers × threads
+    onError: fail          # fail | keep_original
+    keep: always           # always | smaller
+```
+
+| Target | command | args | ext | Notes |
+|---|---|---|---|---|
+| JPEG XL, lossless | `cjxl` | `-e 9 --lossless_jpeg=1 -d 0 --num_threads={threads} {in} {out}` | `.jxl` | JPEGs are recompressed losslessly (`djxl` restores the original file byte-for-byte), typically 15–20% smaller. |
+| AVIF, lossless | `avifenc` | `--lossless -s 4 -j {threads} {in} {out}` | `.avif` | Use `inputs: [.png]`: lossless AVIF of a JPEG is usually larger. |
+| WebP, lossless | `cwebp` | `-lossless -z 9 -mt {in} -o {out}` | `.webp` | Use `inputs: [.png]`, for the same reason. |
+
+- **Errors:** `onError: fail` (default) fails the chapter when the encoder errors or writes nothing. `update` retries it on the next run. `keep_original` stores the original page instead.
+- **Size:** `keep: always` (default) stores the encoder's output even if it's larger. `smaller` keeps the original page whenever the output isn't smaller.
+- **CPU:** `workers` caps how many encoders run at once across the whole process, including `update -j`. `threads` is passed through `{threads}` to tools that support it.
+- **Stats:** `download`, `update` and `convert` print the savings per chapter and for the whole run, e.g. `96.3 MB → 61.0 MB (-37%), saved 35.3 MB`. These are also included in `--json` output (`size`) and in hooks (`.Chapter.SizeBefore` / `.SizeAfter`, `{{ bytes … }}`).
+- **Readers:** check that your reader supports the format before converting a library.
+
+**Existing chapters:** `mangathr convert <path>...` applies the same settings to cbz files and chapter directories already on disk. You can pass a folder, which is searched. Each chapter is rebuilt beside the original and only swapped in once every page succeeded. `ComicInfo.xml` and other non-image files are copied as they are. Pages already converted are skipped, so re-running is safe. Use `--dry-run` to see what would change.
+
+```sh
+mangathr convert ~/manga --dry-run
+mangathr convert ~/manga/Berserk --set download.convert.workers=4
+```
+
+**Docker:** the image has no encoders. Build your own on top of it:
+```dockerfile
+FROM debian:stable-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libjxl-tools && rm -rf /var/lib/apt/lists/*
+COPY --from=browningluke/mangathr /mangathr /mangathr
+ENV MANGATHR_CONFIG=/config/config MANGATHR_DATA=/data MANGATHR_DATABASE_SQLITE_PATH=/config/db.sqlite
+VOLUME ["/config", "/data"]
+ENTRYPOINT ["/mangathr"]
+```

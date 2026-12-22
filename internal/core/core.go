@@ -16,6 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/browningluke/mangathr/v3/internal/config"
+	"github.com/browningluke/mangathr/v3/internal/convert"
 	"github.com/browningluke/mangathr/v3/internal/download"
 	"github.com/browningluke/mangathr/v3/internal/hook"
 	"github.com/browningluke/mangathr/v3/internal/source"
@@ -27,6 +28,7 @@ type App struct {
 	Cfg   *config.Config
 	Out   io.Writer // human-readable progress; io.Discard for --json
 	DL    *download.Downloader
+	Conv  *convert.Converter // nil = conversion off; shared so workers caps the whole process
 	Hooks *hook.Dispatcher
 
 	sources map[string]Src // by lowercase name
@@ -64,7 +66,8 @@ func New(cfg *config.Config, out io.Writer) (*App, error) {
 		a.sources[info.Name] = Src{s, info}
 	}
 	var err error
-	if a.DL, err = download.New(cfg.Download); err != nil {
+	a.Conv = convert.New(cfg.Download.Convert)
+	if a.DL, err = download.New(cfg.Download, a.Conv); err != nil {
 		errs = append(errs, err)
 	}
 	if a.Hooks, err = hook.New(cfg.Hooks); err != nil {
@@ -128,6 +131,7 @@ type Result struct {
 	Path    string         `json:"path,omitempty"`
 	Skipped bool           `json:"skipped,omitempty"` // already on disk
 	Err     string         `json:"error,omitempty"`
+	Size    *convert.Stats `json:"size,omitempty"` // set when download.convert is on
 }
 
 // DownloadOpts tune Download.
@@ -182,7 +186,11 @@ func (a *App) chapter(ctx context.Context, w io.Writer, s Src, job download.Job,
 		defer bar.Finish()
 		tick = func() { bar.Add(1) }
 	}
-	r.Path, err = a.DL.Chapter(ctx, pages, job, tick)
+	var st convert.Stats
+	r.Path, st, err = a.DL.Chapter(ctx, pages, job, tick)
+	if a.Conv != nil && !errors.Is(err, download.ErrExists) {
+		r.Size = &st
+	}
 	switch {
 	case errors.Is(err, download.ErrExists):
 		r.Skipped = true
@@ -193,11 +201,16 @@ func (a *App) chapter(ctx context.Context, w io.Writer, s Src, job download.Job,
 		fmt.Fprintf(w, "  ✗ %s: %v\n", label, err)
 		return r
 	}
-	fmt.Fprintf(w, "  ✓ %s\n", label)
+	if r.Size != nil {
+		fmt.Fprintf(w, "  ✓ %s  %s%s\n", label, r.Size.Summary(), kept(*r.Size))
+	} else {
+		fmt.Fprintf(w, "  ✓ %s\n", label)
+	}
 
 	hc := hook.Context{Manga: hook.Manga{Title: job.Series, Source: s.Display}}
 	hc.Chapter = hook.Chapter{Num: job.Chapter.Num, Title: job.Chapter.Title, Path: r.Path,
-		Lang: job.Chapter.Lang, Groups: strings.Join(job.Chapter.Groups, ", "), Count: 1}
+		Lang: job.Chapter.Lang, Groups: strings.Join(job.Chapter.Groups, ", "), Count: 1,
+		SizeBefore: st.Before, SizeAfter: st.After}
 	if err := a.Hooks.Fire(ctx, hook.DownloadChapter, hc); err != nil {
 		r.Err = err.Error() // abortOnError hook: chapter counts as failed and is retried next update
 		fmt.Fprintf(w, "  ✗ %s: %v\n", label, err)
@@ -208,6 +221,37 @@ func (a *App) chapter(ctx context.Context, w io.Writer, s Src, job download.Job,
 func exists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
+}
+
+func kept(s convert.Stats) string {
+	if s.Kept == 0 {
+		return ""
+	}
+	return fmt.Sprintf(", %d page(s) kept original", s.Kept)
+}
+
+// Sizes sums the conversion stats of rs; ok is false when conversion was off.
+func Sizes(rs []Result) (total convert.Stats, ok bool) {
+	for _, r := range rs {
+		if r.Size != nil {
+			total.Add(*r.Size)
+			ok = true
+		}
+	}
+	return total, ok
+}
+
+// SizeSummary is the end-of-run line, e.g.
+// "Converted 412/420 pages: 96.3 MB → 61.0 MB (-37%), saved 35.3 MB; 8 kept original".
+func SizeSummary(s convert.Stats) string {
+	out := fmt.Sprintf("Converted %d/%d pages: %s, saved %s", s.Converted, s.Pages, s.Summary(), convert.Bytes(s.Before-s.After))
+	if s.Kept > 0 {
+		out += fmt.Sprintf("; %d kept original", s.Kept)
+	}
+	if s.Failed > 0 {
+		out += fmt.Sprintf("; %d encoder error(s)", s.Failed)
+	}
+	return out
 }
 
 // Failed counts results with errors.

@@ -58,7 +58,7 @@ func ch(n string, sort float64, group string) source.Chapter {
 	return source.Chapter{ID: "c" + n, Num: n, Sort: sort, Groups: []string{group}}
 }
 
-func newApp(t *testing.T, hooks string) (*App, string) {
+func newApp(t *testing.T, hooks string, sets ...string) (*App, string) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("\x89PNG\r\n\x1a\n")) }))
 	t.Cleanup(srv.Close)
@@ -67,11 +67,11 @@ func newApp(t *testing.T, hooks string) (*App, string) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config")
 	os.WriteFile(cfgPath, []byte("hooks:\n"+hooks), 0o600)
-	cfg, err := config.Load(cfgPath, []string{
+	cfg, err := config.Load(cfgPath, append([]string{
 		"database.sqlite.path=" + filepath.Join(dir, "db.sqlite"),
 		"download.path=" + filepath.Join(dir, "dl"),
 		"download.pageDelay=0s",
-	}, nil)
+	}, sets...), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
