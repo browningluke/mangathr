@@ -158,10 +158,13 @@ type feedChapter struct {
 func (m *MangaDex) Chapters(ctx context.Context, mg source.Manga) ([]source.Chapter, error) {
 	const limit = 500
 	q := url.Values{
-		"limit":              {strconv.Itoa(limit)},
-		"order[chapter]":     {"desc"},
-		"includes[]":         {"scanlation_group"},
-		"includeExternalUrl": {"0"}, // external-only chapters have no pages to download
+		"limit":          {strconv.Itoa(limit)},
+		"order[chapter]": {"desc"},
+		"includes[]":     {"scanlation_group"},
+		// Skip chapters that can't be downloaded: external-only, empty, or scheduled for the future.
+		"includeExternalUrl":     {"0"},
+		"includeEmptyPages":      {"0"},
+		"includeFuturePublishAt": {"0"},
 	}
 	q["translatedLanguage[]"] = m.cfg.Languages
 	q["contentRating[]"] = m.cfg.Ratings

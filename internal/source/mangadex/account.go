@@ -1,6 +1,7 @@
 package mangadex
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -68,7 +69,8 @@ func (m *MangaDex) login(ctx context.Context) (string, error) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	b, err := m.http.Do(req)
 	if err != nil {
-		return "", errors.Join(errors.New("mangadex login failed (check sources.mangadex.account)"), err)
+		return "", errors.Join(errors.New("mangadex login failed: check sources.mangadex.account, and that the "+
+			"personal API client is approved (not pending) and belongs to this account"), err)
 	}
 	var res struct {
 		AccessToken string `json:"access_token"`
@@ -78,6 +80,8 @@ func (m *MangaDex) login(ctx context.Context) (string, error) {
 		return "", errors.New("mangadex login: no access token in response")
 	}
 	m.token = res.AccessToken
-	m.exp = time.Now().Add(time.Duration(res.ExpiresIn)*time.Second - time.Minute)
+	// expires_in isn't documented; tokens live 15 minutes.
+	life := cmp.Or(time.Duration(res.ExpiresIn)*time.Second, 15*time.Minute)
+	m.exp = time.Now().Add(life - time.Minute)
 	return m.token, nil
 }

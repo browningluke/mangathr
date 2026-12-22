@@ -24,8 +24,12 @@ func fake(t *testing.T, cfg string) *MangaDex {
 		case r.URL.Path == "/manga/"+mangaID:
 			fmt.Fprintf(w, `{"data":{"id":%q,"attributes":{"title":{"en":"Official \"Test\" Manga"}}}}`, mangaID)
 		case strings.HasSuffix(r.URL.Path, "/feed"):
-			if got := r.URL.Query()["translatedLanguage[]"]; strings.Join(got, ",") != "en,fr" {
+			q := r.URL.Query()
+			if got := q["translatedLanguage[]"]; strings.Join(got, ",") != "en,fr" {
 				t.Errorf("languages not sent: %v", got)
+			}
+			if q.Get("includeFuturePublishAt") != "0" || q.Get("includeEmptyPages") != "0" || q.Get("includeExternalUrl") != "0" {
+				t.Errorf("undownloadable chapters not excluded: %v", q)
 			}
 			// two pages of feed: total 501 with limit 500
 			if r.URL.Query().Get("offset") == "0" {
@@ -119,7 +123,7 @@ func TestFollowed(t *testing.T) {
 				return
 			}
 			logins++
-			fmt.Fprint(w, `{"access_token":"tok","expires_in":900}`)
+			fmt.Fprint(w, `{"access_token":"tok","refresh_token":"r"}`) // documented shape: no expires_in
 		case "/user/follows/manga":
 			if r.Header.Get("Authorization") != "Bearer tok" {
 				w.WriteHeader(401)
