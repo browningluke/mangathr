@@ -53,12 +53,7 @@ func canon(n *yaml.Node, t reflect.Type) {
 	switch {
 	case t.Kind() == reflect.Struct && n.Kind == yaml.MappingNode:
 		fields := map[string]reflect.StructField{}
-		for i := 0; i < t.NumField(); i++ {
-			f := t.Field(i)
-			if name := tagName(f); name != "-" && f.IsExported() {
-				fields[strings.ToLower(name)] = f
-			}
-		}
+		collect(t, fields)
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			if f, ok := fields[strings.ToLower(n.Content[i].Value)]; ok {
 				n.Content[i].Value = tagName(f)
@@ -72,6 +67,19 @@ func canon(n *yaml.Node, t reflect.Type) {
 	case t.Kind() == reflect.Slice && n.Kind == yaml.SequenceNode:
 		for _, c := range n.Content {
 			canon(c, t.Elem())
+		}
+	}
+}
+
+// collect maps lowercased yaml names to fields, flattening ",inline" structs.
+func collect(t reflect.Type, fields map[string]reflect.StructField) {
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		switch {
+		case strings.Contains(f.Tag.Get("yaml"), ",inline") && f.Type.Kind() == reflect.Struct:
+			collect(f.Type, fields)
+		case f.IsExported() && tagName(f) != "-":
+			fields[strings.ToLower(tagName(f))] = f
 		}
 	}
 }
