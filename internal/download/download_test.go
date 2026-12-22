@@ -1,0 +1,115 @@
+package download
+
+import (
+	"archive/zip"
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/browningluke/mangathr/v3/internal/config"
+	"github.com/browningluke/mangathr/v3/internal/source"
+)
+
+func TestName(t *testing.T) {
+	c := source.Chapter{Num: "2.5", Title: "A/B?", Groups: []string{"G1", "G2"}}
+	for tmpl, want := range map[string]string{
+		config.DefaultTemplate:               "002.5 - Chapter 2.5 - AB [G1, G2]",
+		"{num:3} - {source:<.>} - {manga}":   "002.5 - Mangadex - Series",
+		"{source}{lang: (<.>)}{title::<.>:}": "MangadexAB", // empty lang dropped; ':' kept in affixes, then cleaned
+		"{num} {unknown} {groups:[<.>]}":     "2.5 {unknown} [G1, G2]",
+		"Ch {num:2}{title: - <.>}...":        "Ch 02.5 - AB",
+	} {
+		if got := Name(tmpl, "Mangadex", "Series", c); got != want {
+			t.Errorf("%q: got %q want %q", tmpl, got, want)
+		}
+	}
+	if got := pad("12", 1); got != "12" {
+		t.Error(got)
+	}
+}
+
+var png = []byte("\x89PNG\r\n\x1a\n0000")
+
+func setup(t *testing.T, mutate func(*config.Download)) (*Downloader, []source.Page, Job) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/bad" {
+			w.WriteHeader(404)
+			return
+		}
+		w.Write(png)
+	}))
+	t.Cleanup(srv.Close)
+	cfg := config.Default().Download
+	cfg.PageDelay = 0
+	if mutate != nil {
+		mutate(&cfg)
+	}
+	d, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pages []source.Page
+	for range 10 {
+		pages = append(pages, source.Page{URL: srv.URL + "/p"})
+	}
+	return d, pages, Job{Dir: filepath.Join(t.TempDir(), "Series"), Template: "{num:3}", Source: "Mangadex",
+		Series: "Series", Chapter: source.Chapter{Num: "1"}}
+}
+
+func TestCBZInternalMetadata(t *testing.T) {
+	d, pages, j := setup(t, nil)
+	n := 0
+	path, err := d.Chapter(context.Background(), pages, j, func() { n++ })
+	if err != nil || n != 10 || filepath.Base(path) != "001.cbz" {
+		t.Fatalf("%s %v n=%d", path, err, n)
+	}
+	z, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	var names []string
+	for _, f := range z.File {
+		names = append(names, f.Name)
+	}
+	slices.Sort(names)
+	if len(names) != 11 || names[0] != "01.png" || names[10] != "ComicInfo.xml" {
+		t.Fatalf("zip contents: %v", names)
+	}
+	if _, err := d.Chapter(context.Background(), pages, j, nil); !errors.Is(err, ErrExists) {
+		t.Fatalf("second run: %v", err)
+	}
+}
+
+func TestDirExternalMetadata(t *testing.T) {
+	d, pages, j := setup(t, func(c *config.Download) {
+		c.Format, c.Metadata.Agent, c.Metadata.Location = "dir", "json", "both"
+	})
+	path, err := d.Chapter(context.Background(), pages, j, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{filepath.Join(path, "metadata.json"), filepath.Join(path, "10.png"), path + ".json"} {
+		if _, err := os.Stat(f); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestFailureCleansUp(t *testing.T) {
+	d, pages, j := setup(t, func(c *config.Download) { c.Retries = 0 })
+	pages[3].URL = pages[3].URL[:len(pages[3].URL)-2] + "/bad"
+	if _, err := d.Chapter(context.Background(), pages, j, nil); err == nil {
+		t.Fatal("want error")
+	}
+	entries, _ := os.ReadDir(j.Dir)
+	if len(entries) != 0 {
+		t.Fatalf("left behind: %v", entries)
+	}
+}
