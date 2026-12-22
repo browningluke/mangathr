@@ -5,7 +5,7 @@ PLATFORMS    := darwin/arm64 darwin/amd64 linux/arm64 linux/amd64
 BINNAME      ?= mangathr
 
 # go
-PKG         := ./...
+PKG         := ./cmd/mangathr
 LDFLAGS     := -w -s
 
 # Rebuild the binary if any of these files change
@@ -17,7 +17,7 @@ SHELL      = /usr/bin/env sh
 GIT_COMMIT = $(shell git rev-parse HEAD 2>/dev/null)
 GIT_SHA    = $(shell git rev-parse --short HEAD 2>/dev/null)
 GIT_TAG    = $(shell git describe --tags --abbrev=0 --exact-match 2>/dev/null)
-LDFLAGS   += -X github.com/browningluke/mangathr/v3/internal/version.sha=${GIT_SHA}
+LDFLAGS   += -X main.commit=${GIT_SHA}
 
 ifdef VERSION
 	BINARY_VERSION = $(VERSION)
@@ -26,7 +26,7 @@ BINARY_VERSION ?= ${GIT_TAG}
 
 # Only set Version if building a tag or VERSION is set
 ifneq ($(BINARY_VERSION),)
-	LDFLAGS += -X github.com/browningluke/mangathr/v3/internal/version.version=${BINARY_VERSION}
+	LDFLAGS += -X main.version=${BINARY_VERSION}
 endif
 
 # Default target
@@ -47,7 +47,14 @@ deps:
 build: $(BINDIR)/$(BINNAME)
 
 $(BINDIR)/$(BINNAME): $(SRC)
-	go build -trimpath -ldflags '$(LDFLAGS)' -o '$(BINDIR)'/$(BINNAME) ./cmd/mangathr
+	CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o '$(BINDIR)'/$(BINNAME) $(PKG)
+
+# test
+
+.PHONY: test
+test:
+	go vet ./...
+	go test -race ./...
 
 # install
 
@@ -70,7 +77,7 @@ $(PLATFORMS):
 	GOOS=$$(echo $$platform | cut -d'/' -f1) ; \
 	echo "Building for $$GOOS/$$GOARCH"; \
 	mkdir -p dist/$$GOOS-$$GOARCH; \
-	GOARCH=$$GOARCH GOOS=$$GOOS go build -o dist/$$GOOS-$$GOARCH/ -trimpath -ldflags '$(LDFLAGS)' $(PKG)
+	CGO_ENABLED=0 GOARCH=$$GOARCH GOOS=$$GOOS go build -o dist/$$GOOS-$$GOARCH/ -trimpath -ldflags '$(LDFLAGS)' $(PKG)
 
 .PHONY: dist
 dist:

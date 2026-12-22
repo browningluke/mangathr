@@ -3,100 +3,88 @@
 ## Build Commands
 
 ```bash
-# Install dependencies
-go mod download && go mod verify
-
-# Build binary to ./bin/mangathr
-make build
-
-# Cross-compile for all platforms (darwin/linux × arm64/amd64)
-make cross-build VERSION=v1.0.0
-
-# Clean build artifacts
+go mod download && go mod verify   # dependencies
+make build                         # ./bin/mangathr (CGO disabled, static)
+make test                          # go vet + go test -race ./...
+make cross-build VERSION=v3.0.0    # dist/<os>-<arch>/ for darwin/linux × arm64/amd64
 make clean
 ```
 
-There are no tests or linter configurations in this project.
+The module targets **Go 1.24** (the Dockerfile and CI pin it). When adding dependencies, pin versions whose `go.mod` declares ≤ 1.24 (e.g. `GOTOOLCHAIN=go1.24.0 go get …`), or `go get` will raise the module's Go version.
 
-## Regenerating ent ORM Code
+Version info is injected with `-ldflags "-X main.version=… -X main.commit=…"`.
 
-Database schema is defined in `ent/schema/`. After modifying schema files, regenerate with:
+## Regenerating code
 
-```bash
-go generate ./ent/...
-```
+- **ent** (DB schema in `ent/schema/`): `go generate ./ent/...`
+- **MangaPlus protobuf**: `protoc --go_out=. --go_opt=paths=source_relative internal/source/mangaplus/proto/mangaplus.proto`. Don't hand-edit `mangaplus.pb.go`; its raw descriptor embeds the Go package path.
 
 ## Architecture
 
-### Data Flow
-
 ```
-cmd/mangathr/  (Cobra CLI commands)
-    └── internal/config/      (load YAML config, merge --override flags)
-    └── internal/sources/     (Scraper interface → mangadex, cubari, mangaplus)
-    └── internal/downloader/  (page worker pool, writer, templater)
-    └── internal/database/    (ent ORM → SQLite or PostgreSQL)
-    └── internal/metadata/    (Agent interface → ComicInfo)
-    └── internal/hooks/       (Hook interface → discord, webhook, subcommand)
+cmd/mangathr/       Cobra commands, one file per area. Thin: flags → prompts (ui) → core → render.
+internal/
+  core/             All behaviour: Download, Track, Untrack, Tracked, Update, Sync. App holds config,
+                    source instances, downloader, hook dispatcher and a lazily opened store.
+  config/           Load(path, sets, environ): YAML → env (MANGATHR_*) → --set, on one yaml.Node tree.
+                    Decode() matches keys case-insensitively and rejects unknown keys.
+  source/           Source/Trackable/Connection interfaces, registry, shared chapter helpers
+                    (FilterGroups, Unseen, Select, SortKey, Label).
+    mangadex/ cubari/ mangaplus/   implementations; all/ blank-imports them.
+  download/         Downloader: pages → .part cbz/dir → rename. Filename templates (Name, Clean).
+  metadata/         Agent registry: comicinfo, json.
+  hook/             Dispatcher (event filter, aggregate, fireIfEmpty, abortOnError) + types: discord, webhook, exec.
+  store/            Thin ent wrapper: Open (migrate), List, Find, Track, MarkSeen, Untrack.
+  httpx/            The only HTTP client: retries, backoff, Retry-After, optional rate.Limiter.
+  ui/               TTY detection, huh prompts, tables, JSON, progress bars.
+examples/           config.yml (embedded; written by `mangathr config init`).
+ent/                Generated ORM. Only ent/schema/*.go is hand-written.
 ```
 
-- `internal/manga/` holds the core data types (`Chapter`, `Metadata`, `Page`) shared across all packages.
-- `internal/rester/` is a thin HTTP client with built-in retry logic used by scrapers.
-- `ent/` contains entgo-generated ORM code. The only hand-edited files are `ent/schema/manga.go` and `ent/schema/chapter.go`.
+Errors are plain `error`s returned up to `main`, which prints them and exits 1 (130 on interrupt). Never call `os.Exit` or `log.Fatal` below `main`. Logging uses `log/slog` (stderr); user-facing progress goes to `App.Out` (stdout, or `io.Discard` under `--json`).
 
-### Adding a New Source
+## Database compatibility (hard invariants)
 
-1. Create a new package under `internal/sources/<name>/` implementing all methods of the `Scraper` interface (defined in `internal/sources/scraperController.go`).
-2. Register it in the `scrapers` and `scraperTitles` maps at the top of `scraperController.go`.
-3. Add a `Config` struct and `SetConfig`/`Default` functions following the package-level config pattern (see below).
-4. Wire the config into `internal/config/config.go`: add a field to `Config.Sources`, call `SetConfig` in `Propagate()`, and call `Default()` in `useDefaults()`.
+v3 must keep reading v2 databases. Don't break these without a migration:
 
-### Adding a New Metadata Agent
+- `ent/schema` fields stay as they are (additive, optional changes only).
+- `Manga.Source` stores the source's **Display** name (`Mangadex`, `Cubari`, `MangaPlus`). Never change a Display name.
+- Chapter/manga ID formats are pinned by tests: MangaDex UUIDs; Cubari `provider~slug` and `provider~slug~num~group`; MangaPlus decimal IDs.
+- `Manga.Mapping` (the directory name) is used verbatim by `update`, never re-cleaned.
 
-1. Create a new file in `internal/metadata/` implementing the `Agent` interface (defined in `metadataController.go`).
-2. Register it in the `NewAgent` factory map in `metadataController.go`.
-3. Add the new agent name to the `validateMetadataAgent` allowlist in `internal/config/config.go`.
+## Adding a source
 
-### Adding a New Hook Type
+1. Create `internal/source/<name>/` with a type implementing `source.Source` (Search, Lookup, Chapters, Pages, Settings). It must be safe for concurrent use (`update -j`).
+2. Its config struct embeds `source.Common` with `yaml:",inline"` (template + groups). Decode with `config.Decode(n, &cfg)` onto defaults; `n` may be nil.
+3. In `init()`: `source.Register(source.Info{Name: "<name>", Display: "<Name>", New: New})`.
+4. Add a blank import to `internal/source/all/all.go`.
+5. Optional capabilities: implement `source.Trackable` (only some manga trackable) or `source.Connection` (account sync, used by `mangathr sync`).
+6. Put rate limits in the source's own `httpx.Client` (`httpx.New(rps, retries)`), not in the downloader.
+7. Add an httptest-based test that pins the ID formats.
+8. Document its config in README "Sources" and `examples/config.yml`.
 
-1. Create a new file in `internal/hooks/` with a `<Type>HookConfig` struct and a hook struct that **embeds `baseHook`** (from `hook.go`). Only `Fire(ctx HookContext) error` and `FireAggregate(ctx AggregateHookContext) error` need custom implementation — all other `Hook` interface methods are satisfied by `baseHook`.
-2. Add the new config type as a field in `HooksConfig` (in `controller.go`) and instantiate the hook in `newController()`.
-3. Add validation for the new hook type in `validateHooks()` in `internal/config/config.go`.
+Nothing else needs to change: config validation, `sources`, `search`, `download`, `track`, `update` and `sync` all pick it up from the registry.
 
-## Key Conventions
+## Adding a metadata agent
 
-### Package-Level Config Pattern
+1. Add a file in `internal/metadata/` with `func init() { Register("<name>", Agent{File, Ext, Render}) }`.
+2. Document it in README "Metadata" and the `agent:` comment in `examples/config.yml`.
 
-Every configurable package (`downloader`, `database`, `mangadex`, `cubari`, `hooks`) owns its config in a `config.go` (or `controller.go` for hooks) file with:
-- A `Config` struct with YAML tags
-- A package-level `var config Config`
-- `SetConfig(cfg Config)` — called by `internal/config.Config.Propagate()`
-- `(c *Config) Default(...)` — sets defaults, called by `internal/config.Config.useDefaults()`
+## Adding a hook type
 
-Config is never passed as function arguments; packages read from their own `config` variable.
+1. Add a constructor `func(n *yaml.Node) (hook.Sender, error)` in `internal/hook/` and `Register("<type>", …)` in `init()`.
+2. Its config struct embeds `hook.Common` with `yaml:",inline"`. Parse templates in the constructor with `hook.Template` so mistakes surface when the config loads.
+3. Implement only `Send(ctx, data any)`. The dispatcher handles events, aggregation and error policy. `data` is a `hook.Context` or a `hook.Aggregate`.
+4. Document it in README "Hooks".
 
-### Error Handling
+New **events** go in the `events` list in `hook.go` and are fired from `core`.
 
-Scraper methods return `*logging.ScraperError` (not `error`). Use `logging.ExitIfError(err)` or `logging.ExitIfErrorWithFunc(err, cleanup)` to handle these at call sites in the CLI commands. A `nil` return means success.
+## Conventions
 
-### Interface-Based Extensibility
-
-`Scraper` (sources), `Agent` (metadata), and `Hook` (hooks) are interface types. Implementations are registered in factory maps or slices in their respective controller files (`scraperController.go`, `metadataController.go`, `controller.go`). The scraper/agent factory maps use lowercase keys; source names are matched case-insensitively. Hook implementations embed `baseHook` rather than using a factory map — they are instantiated directly in `newController()`.
-
-### Filename Templating
-
-The custom template engine lives in `internal/downloader/templater/`. Templates use `{var: prefix <.> suffix}` syntax. The `<.>` is replaced by the variable value; the entire `{...}` block is omitted if the variable is empty. The `num` variable supports zero-padding via `{num:3}`.
+- Configurable pieces own their config struct and defaults and decode their own `yaml.Node`; `config` never imports a plugin package. Only core settings (database, download, update, logLevel) live in `config.Config`.
+- Prefer the stdlib. Don't add a dependency for something a few lines can do.
+- Tests are table-driven or use `httptest`; `core` tests use a fake source registered in the test file. Run `make test` before committing.
 
 ## Keeping This File Up-to-Date
 
-Update `AGENTS.md` whenever you make any of the following changes:
-
-- **New source**: Add the source name to the data flow diagram and document its config shape.
-- **New metadata agent**: Add the agent name to the `validateMetadataAgent` allowlist description and note any agent-specific behaviour.
-- **New hook type**: Add it to the data flow diagram and document its config struct fields.
-- **New configurable package**: Add it to the Package-Level Config Pattern list and describe any deviations from the standard pattern.
-- **Build system changes**: Update the Build Commands section if `Makefile` targets or dependency commands change.
-- **ent schema changes**: Note any new entities or fields that affect the hand-edited schema files.
-- **New interface or extensibility pattern**: Document the registration mechanism so future agents can follow the same pattern.
-
-When in doubt, err on the side of updating this file — stale instructions are worse than no instructions.
+Update this file when you add a source, metadata agent, hook type or event; when you change the build, config loading or the DB invariants above; or when you introduce a new extension point. Stale instructions are worse than none.

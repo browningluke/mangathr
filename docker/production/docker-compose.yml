@@ -4,7 +4,7 @@ services:
     image: ghcr.io/browningluke/mangathr:latest
     container_name: mangathr
     command:
-      ## By default, check for new chapters of registered manga
+      ## By default, download new chapters of tracked manga
       - "update"
     volumes:
       ## Where to store downloaded content

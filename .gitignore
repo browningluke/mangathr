@@ -3,6 +3,7 @@ build/**
 dist/**
 bin/**
 downloads/**
+/mangathr/
 *.sqlite
 
 downloads-update/

@@ -23,5 +23,8 @@ FROM gcr.io/distroless/static-debian12
 WORKDIR /
 COPY --from=build /app/bin/mangathr /mangathr
 
+ENV MANGATHR_CONFIG=/config/config \
+    MANGATHR_DATA=/data \
+    MANGATHR_DATABASE_SQLITE_PATH=/config/db.sqlite
 VOLUME ["/config", "/data"]
 ENTRYPOINT ["/mangathr"]
