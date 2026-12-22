@@ -29,7 +29,16 @@ $ go install github.com/browningluke/mangathr/v3/cmd/mangathr@latest   # Go
 
 Pre-built binaries for common UNIX OS/arch combinations are on the [releases](https://github.com/browningluke/mangathr/releases) page. They have no external dependencies.
 
-**Docker**: images are on [Docker Hub](https://hub.docker.com/r/browningluke/mangathr) and [ghcr.io](https://github.com/browningluke/mangathr/pkgs/container/mangathr). Mount `/config` (config file and SQLite database) and `/data` (downloads). There's an example [docker-compose.yml](docker/production/docker-compose.yml). To build from source: `docker build -f docker/build/Dockerfile .`
+**Docker**: images are on [Docker Hub](https://hub.docker.com/r/browningluke/mangathr) and [ghcr.io](https://github.com/browningluke/mangathr/pkgs/container/mangathr). Mount `/config` (config file and SQLite database) and `/data` (downloads). There's an example [docker-compose.yml](docker/production/docker-compose.yml).
+
+| Image | Contents | Tags (moving) | Tags (pinned) |
+|---|---|---|---|
+| mini | Distroless, mangathr only (smallest) | `latest`, `mini` | `3.0.0`, `3.0.0-mini`, `sha-abc1234`, `sha-abc1234-mini` |
+| jxl | Alpine + `cjxl`/`djxl` for [Conversion](#conversion) | `jxl` | `3.0.0-jxl`, `sha-abc1234-jxl` |
+
+`latest`, `mini` and `jxl` only move when a version is released. Branch builds are tagged `<branch>`, `<branch>-mini` and `<branch>-jxl`, so pre-release v3 images are `v3` / `v3-jxl`.
+
+To build from source: `docker build -f docker/build/Dockerfile .` (mini), or add `--target jxl`.
 
 **From source**: `make build` (binary in `./bin`), `make test`.
 
@@ -325,12 +334,4 @@ mangathr convert ~/manga --dry-run
 mangathr convert ~/manga/Berserk --set download.convert.workers=4
 ```
 
-**Docker:** the image has no encoders. Build your own on top of it:
-```dockerfile
-FROM debian:stable-slim
-RUN apt-get update && apt-get install -y --no-install-recommends libjxl-tools && rm -rf /var/lib/apt/lists/*
-COPY --from=browningluke/mangathr /mangathr /mangathr
-ENV MANGATHR_CONFIG=/config/config MANGATHR_DATA=/data MANGATHR_DATABASE_SQLITE_PATH=/config/db.sqlite
-VOLUME ["/config", "/data"]
-ENTRYPOINT ["/mangathr"]
-```
+**Docker:** use the `:jxl` image, which includes `cjxl` and `djxl` (see [Installation](#installation)). Conversion still stays off until you set `download.convert.command: cjxl`. For other encoders, build on top of it: `FROM browningluke/mangathr:jxl` + `RUN apk add --no-cache libavif-apps libwebp-tools`.

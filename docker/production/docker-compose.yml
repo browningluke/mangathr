@@ -1,7 +1,7 @@
 version: '3.4'
 services:
   mangathr:
-    image: ghcr.io/browningluke/mangathr:latest
+    image: ghcr.io/browningluke/mangathr:latest   # or :jxl for JPEG XL conversion; pin with e.g. :3.0.0 / :3.0.0-jxl
     container_name: mangathr
     command:
       ## By default, download new chapters of tracked manga

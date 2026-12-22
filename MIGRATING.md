@@ -74,6 +74,8 @@ Webhook `successCode` now defaults to "any 2xx" rather than exactly 200. `update
 
 The image no longer detects that it's running in a container. It sets `MANGATHR_CONFIG=/config/config`, `MANGATHR_DATA=/data` and `MANGATHR_DATABASE_SQLITE_PATH=/config/db.sqlite`, which are the same paths as before, so existing volume mounts keep working. In `docker-compose.yml`, the command stays `update`.
 
+There are now two images: `mini` (what `latest` points to, the same distroless image as before) and `jxl` (adds `cjxl` for page conversion). Until v3 is released, v3 images are only published as `v3`, `v3-mini` and `v3-jxl`, so `latest` keeps serving v2.
+
 ## New in v3
 
 - `download.convert` + `mangathr convert`: re-encode pages with your own encoder (e.g. lossless JPEG XL). See the README's Conversion section.
