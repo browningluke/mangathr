@@ -147,10 +147,6 @@ func (c *Cubari) Chapters(ctx context.Context, m source.Manga) ([]source.Chapter
 	p := providers[s.provider]
 	var out []source.Chapter
 	for num, ch := range s.Chapters {
-		sort, err := strconv.ParseFloat(num, 64)
-		if err != nil {
-			return nil, fmt.Errorf("cubari: bad chapter number %q", num)
-		}
 		link := p.link + "/" + s.slug
 		title := ""
 		if s.provider == "gist" {
@@ -162,7 +158,7 @@ func (c *Cubari) Chapters(ctx context.Context, m source.Manga) ([]source.Chapter
 				// ID format is stored in the DB; never change it.
 				ID:     strings.Join([]string{s.provider, s.slug, num, g}, "~"),
 				Num:    num,
-				Sort:   sort,
+				Sort:   source.SortKey(num),
 				Title:  title,
 				Date:   releaseDate(ch.ReleaseDate[g]),
 				URL:    link,

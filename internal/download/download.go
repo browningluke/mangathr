@@ -46,11 +46,16 @@ type Job struct {
 	Source   string // display name
 	Series   string
 	Chapter  source.Chapter
+	Suffix   string // appended to the name to disambiguate chapters that render identically
+}
+
+func (j Job) name() string {
+	return Name(j.Template, j.Source, j.Series, j.Chapter) + unsafeRe.ReplaceAllString(j.Suffix, "")
 }
 
 // Path returns where the job's chapter is written.
 func (d *Downloader) Path(j Job) string {
-	p := filepath.Join(j.Dir, Name(j.Template, j.Source, j.Series, j.Chapter))
+	p := filepath.Join(j.Dir, j.name())
 	if d.cfg.Format == "cbz" {
 		p += ".cbz"
 	}
@@ -93,7 +98,7 @@ func (d *Downloader) Chapter(ctx context.Context, pages []source.Page, j Job, pr
 	if d.agent != nil && d.cfg.Metadata.Location != "internal" {
 		b, err := d.render(j, len(pages))
 		if err == nil {
-			err = os.WriteFile(filepath.Join(j.Dir, Name(j.Template, j.Source, j.Series, j.Chapter)+d.agent.Ext), b, 0o644)
+			err = os.WriteFile(filepath.Join(j.Dir, j.name()+d.agent.Ext), b, 0o644)
 		}
 		if err != nil {
 			return final, fmt.Errorf("external metadata: %w", err)
@@ -118,6 +123,7 @@ func (d *Downloader) write(ctx context.Context, w writer, pages []source.Page, j
 	}
 
 	width := len(strconv.Itoa(len(pages)))
+	var mu sync.Mutex // progress is called from page goroutines; serialise it for the caller
 	g, ctx := errgroup.WithContext(ctx)
 	g.SetLimit(d.cfg.Pages)
 	for i, p := range pages {
@@ -143,7 +149,9 @@ func (d *Downloader) write(ctx context.Context, w writer, pages []source.Page, j
 				return err
 			}
 			if progress != nil {
+				mu.Lock()
 				progress()
+				mu.Unlock()
 			}
 			return nil
 		})

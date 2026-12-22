@@ -144,6 +144,7 @@ type feedChapter struct {
 		Title              string `json:"title"`
 		Chapter            string `json:"chapter"`
 		TranslatedLanguage string `json:"translatedLanguage"`
+		Pages              int    `json:"pages"`
 		CreatedAt          string `json:"createdAt"`
 	} `json:"attributes"`
 	Relationships []struct {
@@ -176,11 +177,9 @@ func (m *MangaDex) Chapters(ctx context.Context, mg source.Manga) ([]source.Chap
 			return nil, err
 		}
 		for _, d := range res.Data {
-			c, err := chapter(d)
-			if err != nil {
-				return nil, err
+			if d.Attributes.Pages > 0 { // 0 = unreadable (external or empty); would fail every update
+				out = append(out, chapter(d))
 			}
-			out = append(out, c)
 		}
 		if offset+limit >= res.Total {
 			return out, nil
@@ -188,15 +187,11 @@ func (m *MangaDex) Chapters(ctx context.Context, mg source.Manga) ([]source.Chap
 	}
 }
 
-func chapter(d feedChapter) (source.Chapter, error) {
+func chapter(d feedChapter) source.Chapter {
 	a := d.Attributes
 	num := a.Chapter
 	if num == "" {
 		num = "0" // oneshots
-	}
-	sort, err := strconv.ParseFloat(num, 64)
-	if err != nil {
-		return source.Chapter{}, fmt.Errorf("chapter %s: bad number %q", d.ID, num)
 	}
 	var groups []string
 	for _, r := range d.Relationships {
@@ -205,9 +200,9 @@ func chapter(d feedChapter) (source.Chapter, error) {
 		}
 	}
 	return source.Chapter{
-		ID: d.ID, Num: num, Sort: sort, Title: a.Title, Lang: a.TranslatedLanguage,
+		ID: d.ID, Num: num, Sort: source.SortKey(num), Title: a.Title, Lang: a.TranslatedLanguage,
 		Date: dateOf(a.CreatedAt), URL: "https://mangadex.org/chapter/" + d.ID, Groups: groups,
-	}, nil
+	}
 }
 
 func dateOf(ts string) string {

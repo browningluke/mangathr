@@ -70,3 +70,11 @@ func TestLabel(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestSortKey(t *testing.T) {
+	for in, want := range map[string]float64{"12": 12, "2.5": 2.5, "69.69.69": 69.69, "12a": 12, "Extra": 0, "": 0} {
+		if got := SortKey(in); got != want {
+			t.Errorf("%q: %v", in, got)
+		}
+	}
+}

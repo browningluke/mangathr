@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/browningluke/mangathr/v3/internal/config"
 	"github.com/browningluke/mangathr/v3/internal/source"
@@ -27,6 +29,10 @@ func TestName(t *testing.T) {
 		if got := Name(tmpl, "Mangadex", "Series", c); got != want {
 			t.Errorf("%q: got %q want %q", tmpl, got, want)
 		}
+	}
+	long := strings.Repeat("é", 150) // 300 bytes
+	if got := Clean(long); len(got) > 200 || !utf8.ValidString(got) {
+		t.Errorf("clean long: %d bytes", len(got))
 	}
 	if got := pad("12", 1); got != "12" {
 		t.Error(got)

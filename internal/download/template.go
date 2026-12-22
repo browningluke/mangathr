@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/browningluke/mangathr/v3/internal/source"
 )
@@ -57,6 +58,12 @@ var unsafeRe = regexp.MustCompile(`[<>:"\\|/?*\x00-\x1f]`)
 
 // Clean makes s safe as a single path element on every OS. It is also how
 // a tracked manga's directory (DB Mapping) is derived from its title.
+// Names are capped at 200 bytes (filesystems allow 255; extensions need room).
 func Clean(s string) string {
-	return strings.TrimRight(strings.TrimSpace(unsafeRe.ReplaceAllString(s, "")), ". ")
+	s = strings.TrimSpace(unsafeRe.ReplaceAllString(s, ""))
+	for len(s) > 200 {
+		_, size := utf8.DecodeLastRuneInString(s)
+		s = s[:len(s)-size]
+	}
+	return strings.TrimRight(s, ". ")
 }

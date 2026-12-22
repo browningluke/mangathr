@@ -28,10 +28,11 @@ func fake(t *testing.T, cfg string) *MangaDex {
 			// two pages of feed: total 501 with limit 500
 			if r.URL.Query().Get("offset") == "0" {
 				fmt.Fprint(w, `{"total":501,"data":[
-				  {"id":"c2","attributes":{"chapter":"2.5","title":"Two","translatedLanguage":"en","createdAt":"2023-01-02T00:00:00+00:00"},
+				  {"id":"c0","attributes":{"chapter":"9","pages":0}},
+				  {"id":"c2","attributes":{"chapter":"2.5","pages":3,"title":"Two","translatedLanguage":"en","createdAt":"2023-01-02T00:00:00+00:00"},
 				   "relationships":[{"type":"scanlation_group","attributes":{"name":"G1"}},{"type":"user","attributes":{}}]}]}`)
 			} else {
-				fmt.Fprint(w, `{"total":501,"data":[{"id":"c1","attributes":{"chapter":"","translatedLanguage":"fr"}}]}`)
+				fmt.Fprint(w, `{"total":501,"data":[{"id":"c1","attributes":{"chapter":"","pages":1,"translatedLanguage":"fr"}}]}`)
 			}
 		case strings.HasPrefix(r.URL.Path, "/at-home/server/"):
 			fmt.Fprint(w, `{"baseUrl":"https://cdn","chapter":{"hash":"h","data":["1.png","2.png"],"dataSaver":["1.jpg"]}}`)

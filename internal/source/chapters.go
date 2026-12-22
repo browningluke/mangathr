@@ -2,6 +2,7 @@ package source
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -83,6 +84,18 @@ func num(s string, empty float64) (float64, error) {
 		return empty, nil
 	}
 	return strconv.ParseFloat(s, 64)
+}
+
+var leadingNum = regexp.MustCompile(`^\d+(?:\.\d+)?`)
+
+// SortKey turns a chapter number into a sortable float. Sources publish odd
+// numbers ("69.69.69", "12a"); those sort by their leading number, else 0.
+func SortKey(num string) float64 {
+	f, err := strconv.ParseFloat(num, 64)
+	if err != nil {
+		f, _ = strconv.ParseFloat(leadingNum.FindString(strings.TrimSpace(num)), 64)
+	}
+	return f
 }
 
 // Label is how a chapter is shown in prompts and logs.
