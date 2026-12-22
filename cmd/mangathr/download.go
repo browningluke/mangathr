@@ -112,7 +112,7 @@ func chooseChapters(title string, chs []source.Chapter) ([]source.Chapter, error
 	for i, c := range chs {
 		labels[i] = source.Label(c)
 	}
-	picked, err := ui.MultiSelect(fmt.Sprintf("%s: %d chapters (space to select, / to filter)", title, len(chs)), labels)
+	picked, err := ui.MultiSelect(fmt.Sprintf("%s: %d chapters (space to select, ctrl+a all, / to filter)", title, len(chs)), labels)
 	if errors.Is(err, ui.ErrNoTTY) {
 		return nil, errors.New("choose chapters with --chapters, --latest or --all")
 	}
