@@ -145,6 +145,10 @@ func Load(path string, sets, environ []string) (*Config, error) {
 
 	c := Default()
 	if err := Decode(root, &c); err != nil {
+		if isV2(root) {
+			err = errors.Join(err, errors.New("this looks like a mangathr v2 config; see MIGRATING.md for the v3 format, "+
+				"or point v3 at a separate file with --config or MANGATHR_CONFIG"))
+		}
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	c.Database.SQLite.Path = expand(c.Database.SQLite.Path)
@@ -158,6 +162,17 @@ func Load(path string, sets, environ []string) (*Config, error) {
 		return nil, err
 	}
 	return &c, nil
+}
+
+// isV2 spots the v2 layout: a top-level downloader section or hooks grouped by type.
+func isV2(root *yaml.Node) bool {
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		k, v := root.Content[i].Value, root.Content[i+1]
+		if k == "downloader" || (k == "hooks" && v.Kind == yaml.MappingNode) {
+			return true
+		}
+	}
+	return false
 }
 
 func readNode(path string) (*yaml.Node, error) {

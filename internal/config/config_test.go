@@ -107,3 +107,11 @@ func TestRedacted(t *testing.T) {
 		t.Fatalf("not redacted:\n%s", b)
 	}
 }
+
+func TestV2ConfigHint(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config")
+	os.WriteFile(p, []byte("downloader:\n  output: {zip: true}\nhooks:\n  discord: []\n"), 0o644)
+	if _, err := Load(p, nil, nil); err == nil || !strings.Contains(err.Error(), "MIGRATING.md") {
+		t.Fatalf("want v2 hint, got %v", err)
+	}
+}
