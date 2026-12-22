@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -47,6 +49,10 @@ func (f *fakeSource) Pages(context.Context, source.Chapter) ([]source.Page, erro
 	return []source.Page{{URL: f.pages}, {URL: f.pages}}, nil
 }
 func (f *fakeSource) Settings() source.Common { return source.Common{} }
+func (f *fakeSource) Prune() bool             { return false }
+func (f *fakeSource) Followed(context.Context) ([]source.Manga, error) {
+	return []source.Manga{{ID: "m1", Title: "One"}, {ID: "m2", Title: "Two"}}, nil
+}
 
 func ch(n string, sort float64, group string) source.Chapter {
 	return source.Chapter{ID: "c" + n, Num: n, Sort: sort, Groups: []string{group}}
@@ -187,5 +193,38 @@ func TestUpdateNameTakenByOtherChapter(t *testing.T) {
 	r := a.Update(ctx, ms, 1, false)[0]
 	if r.New != 1 || r.Failed() || r.Results[0].Skipped || filepath.Base(r.Results[0].Path) != "001 - Chapter 1 [A] [c1].cbz" {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestSync(t *testing.T) {
+	ctx := context.Background()
+	a, _ := newApp(t, "  []")
+	s, _ := a.Source("fake")
+	fake.chs = []source.Chapter{ch("1", 1, "A")}
+	for _, id := range []string{"m1", "gone"} {
+		if _, err := a.Track(ctx, s, source.Manga{ID: id, Title: id}, TrackOpts{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	r, err := a.Sync(ctx, io.Discard, s, true, true) // dry run
+	if err != nil || len(r.Tracked) != 1 || r.Tracked[0] != "Two" || len(r.Untracked) != 1 {
+		t.Fatalf("dry: %+v %v", r, err)
+	}
+	if ms, _ := a.Tracked(ctx, "", nil); len(ms) != 2 {
+		t.Fatal("dry run changed the db")
+	}
+
+	if _, err := a.Sync(ctx, io.Discard, s, true, false); err != nil {
+		t.Fatal(err)
+	}
+	ms, _ := a.Tracked(ctx, "", nil)
+	var ids []string
+	for _, m := range ms {
+		ids = append(ids, m.MangaID+":"+strconv.Itoa(len(m.Edges.Chapters)))
+	}
+	slices.Sort(ids)
+	if strings.Join(ids, " ") != "m1:1 m2:1" { // m2 tracked from now on (ch1 seen), "gone" pruned
+		t.Fatalf("after sync: %v", ids)
 	}
 }

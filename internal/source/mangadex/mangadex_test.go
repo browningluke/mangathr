@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/browningluke/mangathr/v3/internal/source"
 )
 
 const mangaID = "f9c33607-9180-4ba6-b85c-e4b5faee7192"
@@ -103,5 +105,53 @@ func TestConfigValidation(t *testing.T) {
 	s, err := New(&n)
 	if err != nil || s.Settings().Template != "x" || s.Settings().Groups.Exclude[0] != "A" {
 		t.Errorf("common settings: %+v %v", s, err)
+	}
+}
+
+func TestFollowed(t *testing.T) {
+	logins := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/token":
+			r.ParseForm()
+			if r.Form.Get("grant_type") != "password" || r.Form.Get("client_secret") != "s" || r.Form.Get("password") != "p" {
+				w.WriteHeader(401)
+				return
+			}
+			logins++
+			fmt.Fprint(w, `{"access_token":"tok","expires_in":900}`)
+		case "/user/follows/manga":
+			if r.Header.Get("Authorization") != "Bearer tok" {
+				w.WriteHeader(401)
+				return
+			}
+			if r.URL.Query().Get("offset") == "0" {
+				fmt.Fprint(w, `{"total":101,"data":[{"id":"a","attributes":{"title":{"en":"A"}}}]}`)
+			} else {
+				fmt.Fprint(w, `{"total":101,"data":[{"id":"b","attributes":{"title":{"en":"B"}}}]}`)
+			}
+		}
+	}))
+	defer srv.Close()
+
+	var n yaml.Node
+	yaml.Unmarshal([]byte("account: {clientId: c, clientSecret: s, username: u, password: p, prune: true}"), &n)
+	s, _ := New(&n)
+	m := s.(*MangaDex)
+	m.api, m.auth = srv.URL, srv.URL+"/token"
+
+	for range 2 {
+		got, err := m.Followed(context.Background())
+		if err != nil || len(got) != 2 || got[1].ID != "b" {
+			t.Fatalf("%+v %v", got, err)
+		}
+	}
+	if logins != 1 || !m.Prune() {
+		t.Errorf("token not cached (logins=%d) or prune not read", logins)
+	}
+
+	s, _ = New(nil)
+	if _, err := s.(*MangaDex).Followed(context.Background()); err != source.ErrNoAccount {
+		t.Errorf("unconfigured: %v", err)
 	}
 }
