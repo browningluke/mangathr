@@ -12,9 +12,9 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
-	"github.com/browningluke/mangathr/v2/ent/chapter"
-	"github.com/browningluke/mangathr/v2/ent/manga"
-	"github.com/browningluke/mangathr/v2/ent/predicate"
+	"github.com/browningluke/mangathr/v3/ent/chapter"
+	"github.com/browningluke/mangathr/v3/ent/manga"
+	"github.com/browningluke/mangathr/v3/ent/predicate"
 )
 
 // MangaUpdate is the builder for updating Manga entities.
@@ -25,166 +25,166 @@ type MangaUpdate struct {
 }
 
 // Where appends a list predicates to the MangaUpdate builder.
-func (mu *MangaUpdate) Where(ps ...predicate.Manga) *MangaUpdate {
-	mu.mutation.Where(ps...)
-	return mu
+func (_u *MangaUpdate) Where(ps ...predicate.Manga) *MangaUpdate {
+	_u.mutation.Where(ps...)
+	return _u
 }
 
 // SetMangaID sets the "MangaID" field.
-func (mu *MangaUpdate) SetMangaID(s string) *MangaUpdate {
-	mu.mutation.SetMangaID(s)
-	return mu
+func (_u *MangaUpdate) SetMangaID(v string) *MangaUpdate {
+	_u.mutation.SetMangaID(v)
+	return _u
 }
 
 // SetNillableMangaID sets the "MangaID" field if the given value is not nil.
-func (mu *MangaUpdate) SetNillableMangaID(s *string) *MangaUpdate {
-	if s != nil {
-		mu.SetMangaID(*s)
+func (_u *MangaUpdate) SetNillableMangaID(v *string) *MangaUpdate {
+	if v != nil {
+		_u.SetMangaID(*v)
 	}
-	return mu
+	return _u
 }
 
 // SetSource sets the "Source" field.
-func (mu *MangaUpdate) SetSource(s string) *MangaUpdate {
-	mu.mutation.SetSource(s)
-	return mu
+func (_u *MangaUpdate) SetSource(v string) *MangaUpdate {
+	_u.mutation.SetSource(v)
+	return _u
 }
 
 // SetNillableSource sets the "Source" field if the given value is not nil.
-func (mu *MangaUpdate) SetNillableSource(s *string) *MangaUpdate {
-	if s != nil {
-		mu.SetSource(*s)
+func (_u *MangaUpdate) SetNillableSource(v *string) *MangaUpdate {
+	if v != nil {
+		_u.SetSource(*v)
 	}
-	return mu
+	return _u
 }
 
 // SetTitle sets the "Title" field.
-func (mu *MangaUpdate) SetTitle(s string) *MangaUpdate {
-	mu.mutation.SetTitle(s)
-	return mu
+func (_u *MangaUpdate) SetTitle(v string) *MangaUpdate {
+	_u.mutation.SetTitle(v)
+	return _u
 }
 
 // SetNillableTitle sets the "Title" field if the given value is not nil.
-func (mu *MangaUpdate) SetNillableTitle(s *string) *MangaUpdate {
-	if s != nil {
-		mu.SetTitle(*s)
+func (_u *MangaUpdate) SetNillableTitle(v *string) *MangaUpdate {
+	if v != nil {
+		_u.SetTitle(*v)
 	}
-	return mu
+	return _u
 }
 
 // SetMapping sets the "Mapping" field.
-func (mu *MangaUpdate) SetMapping(s string) *MangaUpdate {
-	mu.mutation.SetMapping(s)
-	return mu
+func (_u *MangaUpdate) SetMapping(v string) *MangaUpdate {
+	_u.mutation.SetMapping(v)
+	return _u
 }
 
 // SetNillableMapping sets the "Mapping" field if the given value is not nil.
-func (mu *MangaUpdate) SetNillableMapping(s *string) *MangaUpdate {
-	if s != nil {
-		mu.SetMapping(*s)
+func (_u *MangaUpdate) SetNillableMapping(v *string) *MangaUpdate {
+	if v != nil {
+		_u.SetMapping(*v)
 	}
-	return mu
+	return _u
 }
 
 // SetRegisteredOn sets the "RegisteredOn" field.
-func (mu *MangaUpdate) SetRegisteredOn(t time.Time) *MangaUpdate {
-	mu.mutation.SetRegisteredOn(t)
-	return mu
+func (_u *MangaUpdate) SetRegisteredOn(v time.Time) *MangaUpdate {
+	_u.mutation.SetRegisteredOn(v)
+	return _u
 }
 
 // SetNillableRegisteredOn sets the "RegisteredOn" field if the given value is not nil.
-func (mu *MangaUpdate) SetNillableRegisteredOn(t *time.Time) *MangaUpdate {
-	if t != nil {
-		mu.SetRegisteredOn(*t)
+func (_u *MangaUpdate) SetNillableRegisteredOn(v *time.Time) *MangaUpdate {
+	if v != nil {
+		_u.SetRegisteredOn(*v)
 	}
-	return mu
+	return _u
 }
 
 // SetFilteredGroups sets the "FilteredGroups" field.
-func (mu *MangaUpdate) SetFilteredGroups(s []string) *MangaUpdate {
-	mu.mutation.SetFilteredGroups(s)
-	return mu
+func (_u *MangaUpdate) SetFilteredGroups(v []string) *MangaUpdate {
+	_u.mutation.SetFilteredGroups(v)
+	return _u
 }
 
-// AppendFilteredGroups appends s to the "FilteredGroups" field.
-func (mu *MangaUpdate) AppendFilteredGroups(s []string) *MangaUpdate {
-	mu.mutation.AppendFilteredGroups(s)
-	return mu
+// AppendFilteredGroups appends value to the "FilteredGroups" field.
+func (_u *MangaUpdate) AppendFilteredGroups(v []string) *MangaUpdate {
+	_u.mutation.AppendFilteredGroups(v)
+	return _u
 }
 
 // ClearFilteredGroups clears the value of the "FilteredGroups" field.
-func (mu *MangaUpdate) ClearFilteredGroups() *MangaUpdate {
-	mu.mutation.ClearFilteredGroups()
-	return mu
+func (_u *MangaUpdate) ClearFilteredGroups() *MangaUpdate {
+	_u.mutation.ClearFilteredGroups()
+	return _u
 }
 
 // SetExcludedGroups sets the "ExcludedGroups" field.
-func (mu *MangaUpdate) SetExcludedGroups(s []string) *MangaUpdate {
-	mu.mutation.SetExcludedGroups(s)
-	return mu
+func (_u *MangaUpdate) SetExcludedGroups(v []string) *MangaUpdate {
+	_u.mutation.SetExcludedGroups(v)
+	return _u
 }
 
-// AppendExcludedGroups appends s to the "ExcludedGroups" field.
-func (mu *MangaUpdate) AppendExcludedGroups(s []string) *MangaUpdate {
-	mu.mutation.AppendExcludedGroups(s)
-	return mu
+// AppendExcludedGroups appends value to the "ExcludedGroups" field.
+func (_u *MangaUpdate) AppendExcludedGroups(v []string) *MangaUpdate {
+	_u.mutation.AppendExcludedGroups(v)
+	return _u
 }
 
 // ClearExcludedGroups clears the value of the "ExcludedGroups" field.
-func (mu *MangaUpdate) ClearExcludedGroups() *MangaUpdate {
-	mu.mutation.ClearExcludedGroups()
-	return mu
+func (_u *MangaUpdate) ClearExcludedGroups() *MangaUpdate {
+	_u.mutation.ClearExcludedGroups()
+	return _u
 }
 
 // AddChapterIDs adds the "Chapters" edge to the Chapter entity by IDs.
-func (mu *MangaUpdate) AddChapterIDs(ids ...int) *MangaUpdate {
-	mu.mutation.AddChapterIDs(ids...)
-	return mu
+func (_u *MangaUpdate) AddChapterIDs(ids ...int) *MangaUpdate {
+	_u.mutation.AddChapterIDs(ids...)
+	return _u
 }
 
 // AddChapters adds the "Chapters" edges to the Chapter entity.
-func (mu *MangaUpdate) AddChapters(c ...*Chapter) *MangaUpdate {
-	ids := make([]int, len(c))
-	for i := range c {
-		ids[i] = c[i].ID
+func (_u *MangaUpdate) AddChapters(v ...*Chapter) *MangaUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
 	}
-	return mu.AddChapterIDs(ids...)
+	return _u.AddChapterIDs(ids...)
 }
 
 // Mutation returns the MangaMutation object of the builder.
-func (mu *MangaUpdate) Mutation() *MangaMutation {
-	return mu.mutation
+func (_u *MangaUpdate) Mutation() *MangaMutation {
+	return _u.mutation
 }
 
 // ClearChapters clears all "Chapters" edges to the Chapter entity.
-func (mu *MangaUpdate) ClearChapters() *MangaUpdate {
-	mu.mutation.ClearChapters()
-	return mu
+func (_u *MangaUpdate) ClearChapters() *MangaUpdate {
+	_u.mutation.ClearChapters()
+	return _u
 }
 
 // RemoveChapterIDs removes the "Chapters" edge to Chapter entities by IDs.
-func (mu *MangaUpdate) RemoveChapterIDs(ids ...int) *MangaUpdate {
-	mu.mutation.RemoveChapterIDs(ids...)
-	return mu
+func (_u *MangaUpdate) RemoveChapterIDs(ids ...int) *MangaUpdate {
+	_u.mutation.RemoveChapterIDs(ids...)
+	return _u
 }
 
 // RemoveChapters removes "Chapters" edges to Chapter entities.
-func (mu *MangaUpdate) RemoveChapters(c ...*Chapter) *MangaUpdate {
-	ids := make([]int, len(c))
-	for i := range c {
-		ids[i] = c[i].ID
+func (_u *MangaUpdate) RemoveChapters(v ...*Chapter) *MangaUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
 	}
-	return mu.RemoveChapterIDs(ids...)
+	return _u.RemoveChapterIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
-func (mu *MangaUpdate) Save(ctx context.Context) (int, error) {
-	return withHooks(ctx, mu.sqlSave, mu.mutation, mu.hooks)
+func (_u *MangaUpdate) Save(ctx context.Context) (int, error) {
+	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
 // SaveX is like Save, but panics if an error occurs.
-func (mu *MangaUpdate) SaveX(ctx context.Context) int {
-	affected, err := mu.Save(ctx)
+func (_u *MangaUpdate) SaveX(ctx context.Context) int {
+	affected, err := _u.Save(ctx)
 	if err != nil {
 		panic(err)
 	}
@@ -192,65 +192,65 @@ func (mu *MangaUpdate) SaveX(ctx context.Context) int {
 }
 
 // Exec executes the query.
-func (mu *MangaUpdate) Exec(ctx context.Context) error {
-	_, err := mu.Save(ctx)
+func (_u *MangaUpdate) Exec(ctx context.Context) error {
+	_, err := _u.Save(ctx)
 	return err
 }
 
 // ExecX is like Exec, but panics if an error occurs.
-func (mu *MangaUpdate) ExecX(ctx context.Context) {
-	if err := mu.Exec(ctx); err != nil {
+func (_u *MangaUpdate) ExecX(ctx context.Context) {
+	if err := _u.Exec(ctx); err != nil {
 		panic(err)
 	}
 }
 
-func (mu *MangaUpdate) sqlSave(ctx context.Context) (n int, err error) {
+func (_u *MangaUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(manga.Table, manga.Columns, sqlgraph.NewFieldSpec(manga.FieldID, field.TypeInt))
-	if ps := mu.mutation.predicates; len(ps) > 0 {
+	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
 				ps[i](selector)
 			}
 		}
 	}
-	if value, ok := mu.mutation.MangaID(); ok {
+	if value, ok := _u.mutation.MangaID(); ok {
 		_spec.SetField(manga.FieldMangaID, field.TypeString, value)
 	}
-	if value, ok := mu.mutation.Source(); ok {
+	if value, ok := _u.mutation.Source(); ok {
 		_spec.SetField(manga.FieldSource, field.TypeString, value)
 	}
-	if value, ok := mu.mutation.Title(); ok {
+	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(manga.FieldTitle, field.TypeString, value)
 	}
-	if value, ok := mu.mutation.Mapping(); ok {
+	if value, ok := _u.mutation.Mapping(); ok {
 		_spec.SetField(manga.FieldMapping, field.TypeString, value)
 	}
-	if value, ok := mu.mutation.RegisteredOn(); ok {
+	if value, ok := _u.mutation.RegisteredOn(); ok {
 		_spec.SetField(manga.FieldRegisteredOn, field.TypeTime, value)
 	}
-	if value, ok := mu.mutation.FilteredGroups(); ok {
+	if value, ok := _u.mutation.FilteredGroups(); ok {
 		_spec.SetField(manga.FieldFilteredGroups, field.TypeJSON, value)
 	}
-	if value, ok := mu.mutation.AppendedFilteredGroups(); ok {
+	if value, ok := _u.mutation.AppendedFilteredGroups(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, manga.FieldFilteredGroups, value)
 		})
 	}
-	if mu.mutation.FilteredGroupsCleared() {
+	if _u.mutation.FilteredGroupsCleared() {
 		_spec.ClearField(manga.FieldFilteredGroups, field.TypeJSON)
 	}
-	if value, ok := mu.mutation.ExcludedGroups(); ok {
+	if value, ok := _u.mutation.ExcludedGroups(); ok {
 		_spec.SetField(manga.FieldExcludedGroups, field.TypeJSON, value)
 	}
-	if value, ok := mu.mutation.AppendedExcludedGroups(); ok {
+	if value, ok := _u.mutation.AppendedExcludedGroups(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, manga.FieldExcludedGroups, value)
 		})
 	}
-	if mu.mutation.ExcludedGroupsCleared() {
+	if _u.mutation.ExcludedGroupsCleared() {
 		_spec.ClearField(manga.FieldExcludedGroups, field.TypeJSON)
 	}
-	if mu.mutation.ChaptersCleared() {
+	if _u.mutation.ChaptersCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
@@ -263,7 +263,7 @@ func (mu *MangaUpdate) sqlSave(ctx context.Context) (n int, err error) {
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := mu.mutation.RemovedChaptersIDs(); len(nodes) > 0 && !mu.mutation.ChaptersCleared() {
+	if nodes := _u.mutation.RemovedChaptersIDs(); len(nodes) > 0 && !_u.mutation.ChaptersCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
@@ -279,7 +279,7 @@ func (mu *MangaUpdate) sqlSave(ctx context.Context) (n int, err error) {
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := mu.mutation.ChaptersIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.ChaptersIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
@@ -295,7 +295,7 @@ func (mu *MangaUpdate) sqlSave(ctx context.Context) (n int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if n, err = sqlgraph.UpdateNodes(ctx, mu.driver, _spec); err != nil {
+	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{manga.Label}
 		} else if sqlgraph.IsConstraintError(err) {
@@ -303,8 +303,8 @@ func (mu *MangaUpdate) sqlSave(ctx context.Context) (n int, err error) {
 		}
 		return 0, err
 	}
-	mu.mutation.done = true
-	return n, nil
+	_u.mutation.done = true
+	return _node, nil
 }
 
 // MangaUpdateOne is the builder for updating a single Manga entity.
@@ -316,173 +316,173 @@ type MangaUpdateOne struct {
 }
 
 // SetMangaID sets the "MangaID" field.
-func (muo *MangaUpdateOne) SetMangaID(s string) *MangaUpdateOne {
-	muo.mutation.SetMangaID(s)
-	return muo
+func (_u *MangaUpdateOne) SetMangaID(v string) *MangaUpdateOne {
+	_u.mutation.SetMangaID(v)
+	return _u
 }
 
 // SetNillableMangaID sets the "MangaID" field if the given value is not nil.
-func (muo *MangaUpdateOne) SetNillableMangaID(s *string) *MangaUpdateOne {
-	if s != nil {
-		muo.SetMangaID(*s)
+func (_u *MangaUpdateOne) SetNillableMangaID(v *string) *MangaUpdateOne {
+	if v != nil {
+		_u.SetMangaID(*v)
 	}
-	return muo
+	return _u
 }
 
 // SetSource sets the "Source" field.
-func (muo *MangaUpdateOne) SetSource(s string) *MangaUpdateOne {
-	muo.mutation.SetSource(s)
-	return muo
+func (_u *MangaUpdateOne) SetSource(v string) *MangaUpdateOne {
+	_u.mutation.SetSource(v)
+	return _u
 }
 
 // SetNillableSource sets the "Source" field if the given value is not nil.
-func (muo *MangaUpdateOne) SetNillableSource(s *string) *MangaUpdateOne {
-	if s != nil {
-		muo.SetSource(*s)
+func (_u *MangaUpdateOne) SetNillableSource(v *string) *MangaUpdateOne {
+	if v != nil {
+		_u.SetSource(*v)
 	}
-	return muo
+	return _u
 }
 
 // SetTitle sets the "Title" field.
-func (muo *MangaUpdateOne) SetTitle(s string) *MangaUpdateOne {
-	muo.mutation.SetTitle(s)
-	return muo
+func (_u *MangaUpdateOne) SetTitle(v string) *MangaUpdateOne {
+	_u.mutation.SetTitle(v)
+	return _u
 }
 
 // SetNillableTitle sets the "Title" field if the given value is not nil.
-func (muo *MangaUpdateOne) SetNillableTitle(s *string) *MangaUpdateOne {
-	if s != nil {
-		muo.SetTitle(*s)
+func (_u *MangaUpdateOne) SetNillableTitle(v *string) *MangaUpdateOne {
+	if v != nil {
+		_u.SetTitle(*v)
 	}
-	return muo
+	return _u
 }
 
 // SetMapping sets the "Mapping" field.
-func (muo *MangaUpdateOne) SetMapping(s string) *MangaUpdateOne {
-	muo.mutation.SetMapping(s)
-	return muo
+func (_u *MangaUpdateOne) SetMapping(v string) *MangaUpdateOne {
+	_u.mutation.SetMapping(v)
+	return _u
 }
 
 // SetNillableMapping sets the "Mapping" field if the given value is not nil.
-func (muo *MangaUpdateOne) SetNillableMapping(s *string) *MangaUpdateOne {
-	if s != nil {
-		muo.SetMapping(*s)
+func (_u *MangaUpdateOne) SetNillableMapping(v *string) *MangaUpdateOne {
+	if v != nil {
+		_u.SetMapping(*v)
 	}
-	return muo
+	return _u
 }
 
 // SetRegisteredOn sets the "RegisteredOn" field.
-func (muo *MangaUpdateOne) SetRegisteredOn(t time.Time) *MangaUpdateOne {
-	muo.mutation.SetRegisteredOn(t)
-	return muo
+func (_u *MangaUpdateOne) SetRegisteredOn(v time.Time) *MangaUpdateOne {
+	_u.mutation.SetRegisteredOn(v)
+	return _u
 }
 
 // SetNillableRegisteredOn sets the "RegisteredOn" field if the given value is not nil.
-func (muo *MangaUpdateOne) SetNillableRegisteredOn(t *time.Time) *MangaUpdateOne {
-	if t != nil {
-		muo.SetRegisteredOn(*t)
+func (_u *MangaUpdateOne) SetNillableRegisteredOn(v *time.Time) *MangaUpdateOne {
+	if v != nil {
+		_u.SetRegisteredOn(*v)
 	}
-	return muo
+	return _u
 }
 
 // SetFilteredGroups sets the "FilteredGroups" field.
-func (muo *MangaUpdateOne) SetFilteredGroups(s []string) *MangaUpdateOne {
-	muo.mutation.SetFilteredGroups(s)
-	return muo
+func (_u *MangaUpdateOne) SetFilteredGroups(v []string) *MangaUpdateOne {
+	_u.mutation.SetFilteredGroups(v)
+	return _u
 }
 
-// AppendFilteredGroups appends s to the "FilteredGroups" field.
-func (muo *MangaUpdateOne) AppendFilteredGroups(s []string) *MangaUpdateOne {
-	muo.mutation.AppendFilteredGroups(s)
-	return muo
+// AppendFilteredGroups appends value to the "FilteredGroups" field.
+func (_u *MangaUpdateOne) AppendFilteredGroups(v []string) *MangaUpdateOne {
+	_u.mutation.AppendFilteredGroups(v)
+	return _u
 }
 
 // ClearFilteredGroups clears the value of the "FilteredGroups" field.
-func (muo *MangaUpdateOne) ClearFilteredGroups() *MangaUpdateOne {
-	muo.mutation.ClearFilteredGroups()
-	return muo
+func (_u *MangaUpdateOne) ClearFilteredGroups() *MangaUpdateOne {
+	_u.mutation.ClearFilteredGroups()
+	return _u
 }
 
 // SetExcludedGroups sets the "ExcludedGroups" field.
-func (muo *MangaUpdateOne) SetExcludedGroups(s []string) *MangaUpdateOne {
-	muo.mutation.SetExcludedGroups(s)
-	return muo
+func (_u *MangaUpdateOne) SetExcludedGroups(v []string) *MangaUpdateOne {
+	_u.mutation.SetExcludedGroups(v)
+	return _u
 }
 
-// AppendExcludedGroups appends s to the "ExcludedGroups" field.
-func (muo *MangaUpdateOne) AppendExcludedGroups(s []string) *MangaUpdateOne {
-	muo.mutation.AppendExcludedGroups(s)
-	return muo
+// AppendExcludedGroups appends value to the "ExcludedGroups" field.
+func (_u *MangaUpdateOne) AppendExcludedGroups(v []string) *MangaUpdateOne {
+	_u.mutation.AppendExcludedGroups(v)
+	return _u
 }
 
 // ClearExcludedGroups clears the value of the "ExcludedGroups" field.
-func (muo *MangaUpdateOne) ClearExcludedGroups() *MangaUpdateOne {
-	muo.mutation.ClearExcludedGroups()
-	return muo
+func (_u *MangaUpdateOne) ClearExcludedGroups() *MangaUpdateOne {
+	_u.mutation.ClearExcludedGroups()
+	return _u
 }
 
 // AddChapterIDs adds the "Chapters" edge to the Chapter entity by IDs.
-func (muo *MangaUpdateOne) AddChapterIDs(ids ...int) *MangaUpdateOne {
-	muo.mutation.AddChapterIDs(ids...)
-	return muo
+func (_u *MangaUpdateOne) AddChapterIDs(ids ...int) *MangaUpdateOne {
+	_u.mutation.AddChapterIDs(ids...)
+	return _u
 }
 
 // AddChapters adds the "Chapters" edges to the Chapter entity.
-func (muo *MangaUpdateOne) AddChapters(c ...*Chapter) *MangaUpdateOne {
-	ids := make([]int, len(c))
-	for i := range c {
-		ids[i] = c[i].ID
+func (_u *MangaUpdateOne) AddChapters(v ...*Chapter) *MangaUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
 	}
-	return muo.AddChapterIDs(ids...)
+	return _u.AddChapterIDs(ids...)
 }
 
 // Mutation returns the MangaMutation object of the builder.
-func (muo *MangaUpdateOne) Mutation() *MangaMutation {
-	return muo.mutation
+func (_u *MangaUpdateOne) Mutation() *MangaMutation {
+	return _u.mutation
 }
 
 // ClearChapters clears all "Chapters" edges to the Chapter entity.
-func (muo *MangaUpdateOne) ClearChapters() *MangaUpdateOne {
-	muo.mutation.ClearChapters()
-	return muo
+func (_u *MangaUpdateOne) ClearChapters() *MangaUpdateOne {
+	_u.mutation.ClearChapters()
+	return _u
 }
 
 // RemoveChapterIDs removes the "Chapters" edge to Chapter entities by IDs.
-func (muo *MangaUpdateOne) RemoveChapterIDs(ids ...int) *MangaUpdateOne {
-	muo.mutation.RemoveChapterIDs(ids...)
-	return muo
+func (_u *MangaUpdateOne) RemoveChapterIDs(ids ...int) *MangaUpdateOne {
+	_u.mutation.RemoveChapterIDs(ids...)
+	return _u
 }
 
 // RemoveChapters removes "Chapters" edges to Chapter entities.
-func (muo *MangaUpdateOne) RemoveChapters(c ...*Chapter) *MangaUpdateOne {
-	ids := make([]int, len(c))
-	for i := range c {
-		ids[i] = c[i].ID
+func (_u *MangaUpdateOne) RemoveChapters(v ...*Chapter) *MangaUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
 	}
-	return muo.RemoveChapterIDs(ids...)
+	return _u.RemoveChapterIDs(ids...)
 }
 
 // Where appends a list predicates to the MangaUpdate builder.
-func (muo *MangaUpdateOne) Where(ps ...predicate.Manga) *MangaUpdateOne {
-	muo.mutation.Where(ps...)
-	return muo
+func (_u *MangaUpdateOne) Where(ps ...predicate.Manga) *MangaUpdateOne {
+	_u.mutation.Where(ps...)
+	return _u
 }
 
 // Select allows selecting one or more fields (columns) of the returned entity.
 // The default is selecting all fields defined in the entity schema.
-func (muo *MangaUpdateOne) Select(field string, fields ...string) *MangaUpdateOne {
-	muo.fields = append([]string{field}, fields...)
-	return muo
+func (_u *MangaUpdateOne) Select(field string, fields ...string) *MangaUpdateOne {
+	_u.fields = append([]string{field}, fields...)
+	return _u
 }
 
 // Save executes the query and returns the updated Manga entity.
-func (muo *MangaUpdateOne) Save(ctx context.Context) (*Manga, error) {
-	return withHooks(ctx, muo.sqlSave, muo.mutation, muo.hooks)
+func (_u *MangaUpdateOne) Save(ctx context.Context) (*Manga, error) {
+	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
 // SaveX is like Save, but panics if an error occurs.
-func (muo *MangaUpdateOne) SaveX(ctx context.Context) *Manga {
-	node, err := muo.Save(ctx)
+func (_u *MangaUpdateOne) SaveX(ctx context.Context) *Manga {
+	node, err := _u.Save(ctx)
 	if err != nil {
 		panic(err)
 	}
@@ -490,26 +490,26 @@ func (muo *MangaUpdateOne) SaveX(ctx context.Context) *Manga {
 }
 
 // Exec executes the query on the entity.
-func (muo *MangaUpdateOne) Exec(ctx context.Context) error {
-	_, err := muo.Save(ctx)
+func (_u *MangaUpdateOne) Exec(ctx context.Context) error {
+	_, err := _u.Save(ctx)
 	return err
 }
 
 // ExecX is like Exec, but panics if an error occurs.
-func (muo *MangaUpdateOne) ExecX(ctx context.Context) {
-	if err := muo.Exec(ctx); err != nil {
+func (_u *MangaUpdateOne) ExecX(ctx context.Context) {
+	if err := _u.Exec(ctx); err != nil {
 		panic(err)
 	}
 }
 
-func (muo *MangaUpdateOne) sqlSave(ctx context.Context) (_node *Manga, err error) {
+func (_u *MangaUpdateOne) sqlSave(ctx context.Context) (_node *Manga, err error) {
 	_spec := sqlgraph.NewUpdateSpec(manga.Table, manga.Columns, sqlgraph.NewFieldSpec(manga.FieldID, field.TypeInt))
-	id, ok := muo.mutation.ID()
+	id, ok := _u.mutation.ID()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Manga.id" for update`)}
 	}
 	_spec.Node.ID.Value = id
-	if fields := muo.fields; len(fields) > 0 {
+	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
 		_spec.Node.Columns = append(_spec.Node.Columns, manga.FieldID)
 		for _, f := range fields {
@@ -521,51 +521,51 @@ func (muo *MangaUpdateOne) sqlSave(ctx context.Context) (_node *Manga, err error
 			}
 		}
 	}
-	if ps := muo.mutation.predicates; len(ps) > 0 {
+	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
 				ps[i](selector)
 			}
 		}
 	}
-	if value, ok := muo.mutation.MangaID(); ok {
+	if value, ok := _u.mutation.MangaID(); ok {
 		_spec.SetField(manga.FieldMangaID, field.TypeString, value)
 	}
-	if value, ok := muo.mutation.Source(); ok {
+	if value, ok := _u.mutation.Source(); ok {
 		_spec.SetField(manga.FieldSource, field.TypeString, value)
 	}
-	if value, ok := muo.mutation.Title(); ok {
+	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(manga.FieldTitle, field.TypeString, value)
 	}
-	if value, ok := muo.mutation.Mapping(); ok {
+	if value, ok := _u.mutation.Mapping(); ok {
 		_spec.SetField(manga.FieldMapping, field.TypeString, value)
 	}
-	if value, ok := muo.mutation.RegisteredOn(); ok {
+	if value, ok := _u.mutation.RegisteredOn(); ok {
 		_spec.SetField(manga.FieldRegisteredOn, field.TypeTime, value)
 	}
-	if value, ok := muo.mutation.FilteredGroups(); ok {
+	if value, ok := _u.mutation.FilteredGroups(); ok {
 		_spec.SetField(manga.FieldFilteredGroups, field.TypeJSON, value)
 	}
-	if value, ok := muo.mutation.AppendedFilteredGroups(); ok {
+	if value, ok := _u.mutation.AppendedFilteredGroups(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, manga.FieldFilteredGroups, value)
 		})
 	}
-	if muo.mutation.FilteredGroupsCleared() {
+	if _u.mutation.FilteredGroupsCleared() {
 		_spec.ClearField(manga.FieldFilteredGroups, field.TypeJSON)
 	}
-	if value, ok := muo.mutation.ExcludedGroups(); ok {
+	if value, ok := _u.mutation.ExcludedGroups(); ok {
 		_spec.SetField(manga.FieldExcludedGroups, field.TypeJSON, value)
 	}
-	if value, ok := muo.mutation.AppendedExcludedGroups(); ok {
+	if value, ok := _u.mutation.AppendedExcludedGroups(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, manga.FieldExcludedGroups, value)
 		})
 	}
-	if muo.mutation.ExcludedGroupsCleared() {
+	if _u.mutation.ExcludedGroupsCleared() {
 		_spec.ClearField(manga.FieldExcludedGroups, field.TypeJSON)
 	}
-	if muo.mutation.ChaptersCleared() {
+	if _u.mutation.ChaptersCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
@@ -578,7 +578,7 @@ func (muo *MangaUpdateOne) sqlSave(ctx context.Context) (_node *Manga, err error
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := muo.mutation.RemovedChaptersIDs(); len(nodes) > 0 && !muo.mutation.ChaptersCleared() {
+	if nodes := _u.mutation.RemovedChaptersIDs(); len(nodes) > 0 && !_u.mutation.ChaptersCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
@@ -594,7 +594,7 @@ func (muo *MangaUpdateOne) sqlSave(ctx context.Context) (_node *Manga, err error
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := muo.mutation.ChaptersIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.ChaptersIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
@@ -610,10 +610,10 @@ func (muo *MangaUpdateOne) sqlSave(ctx context.Context) (_node *Manga, err error
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	_node = &Manga{config: muo.config}
+	_node = &Manga{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues
-	if err = sqlgraph.UpdateNode(ctx, muo.driver, _spec); err != nil {
+	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{manga.Label}
 		} else if sqlgraph.IsConstraintError(err) {
@@ -621,6 +621,6 @@ func (muo *MangaUpdateOne) sqlSave(ctx context.Context) (_node *Manga, err error
 		}
 		return nil, err
 	}
-	muo.mutation.done = true
+	_u.mutation.done = true
 	return _node, nil
 }

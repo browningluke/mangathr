@@ -5,12 +5,12 @@ package enttest
 import (
 	"context"
 
-	"github.com/browningluke/mangathr/v2/ent"
+	"github.com/browningluke/mangathr/v3/ent"
 	// required by schema hooks.
-	_ "github.com/browningluke/mangathr/v2/ent/runtime"
+	_ "github.com/browningluke/mangathr/v3/ent/runtime"
 
 	"entgo.io/ent/dialect/sql/schema"
-	"github.com/browningluke/mangathr/v2/ent/migrate"
+	"github.com/browningluke/mangathr/v3/ent/migrate"
 )
 
 type (

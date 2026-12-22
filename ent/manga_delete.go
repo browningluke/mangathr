@@ -8,8 +8,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/browningluke/mangathr/v2/ent/manga"
-	"github.com/browningluke/mangathr/v2/ent/predicate"
+	"github.com/browningluke/mangathr/v3/ent/manga"
+	"github.com/browningluke/mangathr/v3/ent/predicate"
 )
 
 // MangaDelete is the builder for deleting a Manga entity.
@@ -20,56 +20,56 @@ type MangaDelete struct {
 }
 
 // Where appends a list predicates to the MangaDelete builder.
-func (md *MangaDelete) Where(ps ...predicate.Manga) *MangaDelete {
-	md.mutation.Where(ps...)
-	return md
+func (_d *MangaDelete) Where(ps ...predicate.Manga) *MangaDelete {
+	_d.mutation.Where(ps...)
+	return _d
 }
 
 // Exec executes the deletion query and returns how many vertices were deleted.
-func (md *MangaDelete) Exec(ctx context.Context) (int, error) {
-	return withHooks(ctx, md.sqlExec, md.mutation, md.hooks)
+func (_d *MangaDelete) Exec(ctx context.Context) (int, error) {
+	return withHooks(ctx, _d.sqlExec, _d.mutation, _d.hooks)
 }
 
 // ExecX is like Exec, but panics if an error occurs.
-func (md *MangaDelete) ExecX(ctx context.Context) int {
-	n, err := md.Exec(ctx)
+func (_d *MangaDelete) ExecX(ctx context.Context) int {
+	n, err := _d.Exec(ctx)
 	if err != nil {
 		panic(err)
 	}
 	return n
 }
 
-func (md *MangaDelete) sqlExec(ctx context.Context) (int, error) {
+func (_d *MangaDelete) sqlExec(ctx context.Context) (int, error) {
 	_spec := sqlgraph.NewDeleteSpec(manga.Table, sqlgraph.NewFieldSpec(manga.FieldID, field.TypeInt))
-	if ps := md.mutation.predicates; len(ps) > 0 {
+	if ps := _d.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
 				ps[i](selector)
 			}
 		}
 	}
-	affected, err := sqlgraph.DeleteNodes(ctx, md.driver, _spec)
+	affected, err := sqlgraph.DeleteNodes(ctx, _d.driver, _spec)
 	if err != nil && sqlgraph.IsConstraintError(err) {
 		err = &ConstraintError{msg: err.Error(), wrap: err}
 	}
-	md.mutation.done = true
+	_d.mutation.done = true
 	return affected, err
 }
 
 // MangaDeleteOne is the builder for deleting a single Manga entity.
 type MangaDeleteOne struct {
-	md *MangaDelete
+	_d *MangaDelete
 }
 
 // Where appends a list predicates to the MangaDelete builder.
-func (mdo *MangaDeleteOne) Where(ps ...predicate.Manga) *MangaDeleteOne {
-	mdo.md.mutation.Where(ps...)
-	return mdo
+func (_d *MangaDeleteOne) Where(ps ...predicate.Manga) *MangaDeleteOne {
+	_d._d.mutation.Where(ps...)
+	return _d
 }
 
 // Exec executes the deletion query.
-func (mdo *MangaDeleteOne) Exec(ctx context.Context) error {
-	n, err := mdo.md.Exec(ctx)
+func (_d *MangaDeleteOne) Exec(ctx context.Context) error {
+	n, err := _d._d.Exec(ctx)
 	switch {
 	case err != nil:
 		return err
@@ -81,8 +81,8 @@ func (mdo *MangaDeleteOne) Exec(ctx context.Context) error {
 }
 
 // ExecX is like Exec, but panics if an error occurs.
-func (mdo *MangaDeleteOne) ExecX(ctx context.Context) {
-	if err := mdo.Exec(ctx); err != nil {
+func (_d *MangaDeleteOne) ExecX(ctx context.Context) {
+	if err := _d.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

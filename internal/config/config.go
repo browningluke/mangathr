@@ -1,232 +1,223 @@
+// Package config loads mangathr's YAML config, applies MANGATHR_* env vars and
+// --set overrides, and validates the core sections. Plugin sections (sources,
+// hooks) are kept as raw yaml.Nodes and decoded by the plugins themselves.
 package config
 
 import (
 	"errors"
-	"github.com/browningluke/mangathr/v2/internal/database"
-	"github.com/browningluke/mangathr/v2/internal/downloader"
-	"github.com/browningluke/mangathr/v2/internal/hooks"
-	"github.com/browningluke/mangathr/v2/internal/sources/cubari"
-	"github.com/browningluke/mangathr/v2/internal/sources/mangadex"
-	"github.com/browningluke/mangathr/v2/internal/sources/mangaplus"
-	"github.com/browningluke/mangathr/v2/internal/utils"
-	"gopkg.in/yaml.v3"
-	"k8s.io/helm/pkg/strvals"
+	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 type Config struct {
-	Database   database.Config
-	Downloader downloader.Config
-	Sources    struct {
-		Mangadex  mangadex.Config
-		Cubari    cubari.Config
-		MangaPlus mangaplus.Config
+	LogLevel string   `yaml:"logLevel"`
+	Database Database `yaml:"database"`
+	Download Download `yaml:"download"`
+	Update   Update   `yaml:"update"`
+
+	// Plugin sections, decoded by their owners via Decode.
+	Sources map[string]yaml.Node `yaml:"sources"`
+	Hooks   []yaml.Node          `yaml:"hooks"`
+}
+
+type Database struct {
+	Driver      string `yaml:"driver"`
+	AutoMigrate bool   `yaml:"autoMigrate"`
+	SQLite      struct {
+		Path string `yaml:"path"`
+	} `yaml:"sqlite"`
+	Postgres Postgres `yaml:"postgres"`
+}
+
+type Postgres struct {
+	Host           string `yaml:"host"`
+	Port           int    `yaml:"port"`
+	User           string `yaml:"user"`
+	Password       string `yaml:"password"`
+	DBName         string `yaml:"dbName"`
+	SSLMode        string `yaml:"sslMode"`
+	Opts           string `yaml:"opts"`
+	CreateDatabase bool   `yaml:"createDatabase"`
+}
+
+type Download struct {
+	Path           string        `yaml:"path"`
+	UpdatePath     string        `yaml:"updatePath"`
+	Format         string        `yaml:"format"`
+	Template       string        `yaml:"template"`
+	Pages          int           `yaml:"pages"`
+	Retries        int           `yaml:"retries"`
+	PageDelay      time.Duration `yaml:"pageDelay"`
+	CleanupOnError bool          `yaml:"cleanupOnError"`
+	Metadata       struct {
+		Agent    string `yaml:"agent"`
+		Location string `yaml:"location"`
+	} `yaml:"metadata"`
+}
+
+type Update struct {
+	Concurrency int `yaml:"concurrency"`
+}
+
+const DefaultTemplate = "{num:3} - Chapter {num}{title: - <.>}{groups: [<.>]}"
+
+// Dir is mangathr's config directory: $XDG_CONFIG_HOME/mangathr, else ~/.config/mangathr.
+func Dir() string {
+	if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {
+		return filepath.Join(x, "mangathr")
 	}
-	Hooks    hooks.HooksConfig `yaml:"hooks"`
-	LogLevel string            `yaml:"logLevel"`
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".config", "mangathr")
 }
 
-func (c *Config) Propagate() {
-	downloader.SetConfig(c.Downloader)
-	database.SetConfig(c.Database)
-
-	// Sources
-	mangadex.SetConfig(c.Sources.Mangadex)
-	cubari.SetConfig(c.Sources.Cubari)
-	mangaplus.SetConfig(c.Sources.MangaPlus)
-
-	hooks.SetConfig(c.Hooks)
+// Path is the config file path: $MANGATHR_CONFIG, else Dir()/config.
+func Path() string {
+	if p := os.Getenv("MANGATHR_CONFIG"); p != "" {
+		return p
+	}
+	return filepath.Join(Dir(), "config")
 }
 
-func (c *Config) Load(path string, inContainer bool) (exists bool, err error) {
-	c.useDefaults(inContainer)
+func Default() Config {
+	var c Config
+	c.LogLevel = "warn"
 
-	yamlFile, err := os.ReadFile(path)
+	c.Database.Driver = "sqlite"
+	c.Database.AutoMigrate = true
+	c.Database.SQLite.Path = filepath.Join(Dir(), "db.sqlite")
+	c.Database.Postgres = Postgres{
+		Host: "127.0.0.1", Port: 5432, User: "mangathr", DBName: "mangathr",
+		SSLMode: "disable", CreateDatabase: true,
+	}
+
+	c.Download.Path = "mangathr"
+	c.Download.Format = "cbz"
+	c.Download.Template = DefaultTemplate
+	c.Download.Pages = 2
+	c.Download.Retries = 5
+	c.Download.PageDelay = 50 * time.Millisecond
+	c.Download.CleanupOnError = true
+	c.Download.Metadata.Agent = "comicinfo"
+	c.Download.Metadata.Location = "internal"
+
+	c.Update.Concurrency = 1
+	return c
+}
+
+// Load reads path (missing file = defaults), applies env (MANGATHR_* entries of
+// environ) and then sets ("a.b=c"), decodes onto Default() and validates.
+func Load(path string, sets, environ []string) (*Config, error) {
+	root, err := readNode(path)
 	if err != nil {
-		return false, err
-	}
-	if err = yaml.Unmarshal(yamlFile, c); err != nil {
-		return false, err
-	}
-	if err = c.validate(); err != nil {
-		return true, err
+		return nil, err
 	}
 
-	return true, nil
-}
-
-// Merge combines sVals `key1=value1` pairs with current config (overwriting existing values)
-func (c *Config) Merge(sVals *[]string) error {
-	// Convert current config to map[string]interface{}
-	currentConfig, err := yaml.Marshal(&c)
-	if err != nil {
-		return err
+	for _, kv := range environ {
+		k, v, _ := strings.Cut(kv, "=")
+		rest, ok := strings.CutPrefix(k, "MANGATHR_")
+		switch {
+		case !ok || rest == "CONFIG":
+			continue
+		case rest == "DATA":
+			k = "download.path"
+		default:
+			k = strings.ToLower(strings.ReplaceAll(rest, "_", "."))
+		}
+		if err := Set(root, k, v); err != nil {
+			return nil, fmt.Errorf("env %s: %w", kv[:strings.IndexByte(kv, '=')], err)
+		}
 	}
-
-	currentData := map[string]interface{}{}
-	if err = yaml.Unmarshal(currentConfig, &currentData); err != nil {
-		return err
-	}
-
-	// Parse strvals into map[string]interface{}
-	strValData := map[string]interface{}{}
-	for _, val := range *sVals {
-		err := strvals.ParseInto(val, strValData)
-		if err != nil {
-			return err
+	for _, kv := range sets {
+		k, v, ok := strings.Cut(kv, "=")
+		if !ok || k == "" {
+			return nil, fmt.Errorf("--set %q: want key=value", kv)
+		}
+		if err := Set(root, k, v); err != nil {
+			return nil, fmt.Errorf("--set %s: %w", k, err)
 		}
 	}
 
-	currentData = mergeMaps(currentData, strValData)
+	c := Default()
+	if err := Decode(root, &c); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	c.Database.SQLite.Path = expand(c.Database.SQLite.Path)
+	c.Download.Path = expand(c.Download.Path)
+	if c.Download.UpdatePath == "" {
+		c.Download.UpdatePath = c.Download.Path
+	}
+	c.Download.UpdatePath = expand(c.Download.UpdatePath)
 
-	// Convert map[string]interface{} back to config object
-	d, err := yaml.Marshal(&currentData)
+	if err := c.validate(); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func readNode(path string) (*yaml.Node, error) {
+	empty := &yaml.Node{Kind: yaml.MappingNode}
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return empty, nil
+	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	if err = yaml.Unmarshal(d, &c); err != nil {
-		return err
+	var doc yaml.Node
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-
-	return nil
+	if len(doc.Content) == 0 {
+		return empty, nil
+	}
+	if doc.Content[0].Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("%s: top level must be a mapping", path)
+	}
+	return doc.Content[0], nil
 }
 
-// mergeMaps used with "k8s.io/helm/pkg/strvals". Sourced from:
-// https://github.com/helm/helm/blob/3bb50bbbdd9c946ba9989fbe4fb4104766302a64/pkg/cli/values/options.go#L108
-func mergeMaps(a, b map[string]interface{}) map[string]interface{} {
-	out := make(map[string]interface{}, len(a))
-	for k, v := range a {
-		out[k] = v
+func expand(p string) string {
+	if rest, ok := strings.CutPrefix(p, "~/"); ok {
+		home, _ := os.UserHomeDir()
+		p = filepath.Join(home, rest)
 	}
-
-	for k, v := range b {
-		if v, ok := v.(map[string]interface{}); ok {
-			if bv, ok := out[k]; ok {
-				if bv, ok := bv.(map[string]interface{}); ok {
-					out[k] = mergeMaps(bv, v)
-					continue
-				}
-			}
-		}
-		out[k] = v
+	if abs, err := filepath.Abs(p); err == nil {
+		return abs
 	}
-	return out
+	return p
 }
 
-func (c *Config) useDefaults(inContainer bool) {
-	downloadConf := downloader.Config{}
-	downloadConf.Default(inContainer)
-	c.Downloader = downloadConf
-
-	databaseConf := database.Config{}
-	databaseConf.Default(inContainer)
-	c.Database = databaseConf
-
-	mangadexConf := mangadex.Config{}
-	mangadexConf.Default()
-	c.Sources.Mangadex = mangadexConf
-
-	cubariConf := cubari.Config{}
-	cubariConf.Default()
-	c.Sources.Cubari = cubariConf
-
-	mangaplusConf := mangaplus.Config{}
-	mangaplusConf.Default()
-	c.Sources.MangaPlus = mangaplusConf
-
-	c.LogLevel = ""
+func oneOf(errs *[]error, key, v string, allowed ...string) {
+	if !slices.Contains(allowed, v) {
+		*errs = append(*errs, fmt.Errorf("%s: %q is not one of %s", key, v, strings.Join(allowed, ", ")))
+	}
 }
 
 func (c *Config) validate() error {
-	// Validate database
-	if err := c.Database.Validate(); err != nil {
-		return err
+	var errs []error
+	oneOf(&errs, "logLevel", c.LogLevel, "debug", "info", "warn", "error", "off")
+	oneOf(&errs, "database.driver", c.Database.Driver, "sqlite", "postgres")
+	oneOf(&errs, "database.postgres.sslMode", c.Database.Postgres.SSLMode,
+		"disable", "allow", "prefer", "require", "verify-ca", "verify-full")
+	if c.Database.Driver == "postgres" && c.Database.Postgres.Password == "" {
+		errs = append(errs, errors.New("database.postgres.password: required when driver is postgres"))
 	}
-	if !validateMetadataAgent(c.Downloader.Metadata.Agent) {
-		return errors.New("InvalidMetadataAgentError: " + c.Downloader.Metadata.Agent + " is not a valid agent.")
+	oneOf(&errs, "download.format", c.Download.Format, "cbz", "dir")
+	oneOf(&errs, "download.metadata.location", c.Download.Metadata.Location, "internal", "external", "both")
+	if c.Download.Pages < 1 {
+		errs = append(errs, errors.New("download.pages: must be at least 1"))
 	}
-	if !validateMetadataLocation(c.Downloader.Metadata.Location) {
-		return errors.New("InvalidMetadataLocationError: " + c.Downloader.Metadata.Location + " is not a valid location.")
+	if c.Download.Retries < 0 {
+		errs = append(errs, errors.New("download.retries: must not be negative"))
 	}
-	if err := c.Sources.MangaPlus.Validate(); err != nil {
-		return err
+	if c.Update.Concurrency < 1 {
+		errs = append(errs, errors.New("update.concurrency: must be at least 1"))
 	}
-	if err := validateHooks(c.Hooks); err != nil {
-		return err
-	}
-	return nil
-}
-
-func validateMetadataAgent(agent string) bool {
-	_, exists := utils.FindInSliceFold([]string{"comicinfo", "json"}, agent)
-	return exists
-}
-
-func validateMetadataLocation(location string) bool {
-	_, exists := utils.FindInSliceFold([]string{"internal", "external", "both"}, location)
-	return exists
-}
-
-var validHookEvents = []string{
-	hooks.EventDownloadChapter,
-	hooks.EventUpdateSuccess,
-	hooks.EventUpdateError,
-}
-
-var validWebhookMethods = []string{"GET", "POST", "PUT", "PATCH"}
-
-func validateHooks(cfg hooks.HooksConfig) error {
-	for _, d := range cfg.Discord {
-		if d.Name == "" {
-			return errors.New("hooks.discord: each hook must have a name")
-		}
-		if d.WebhookURL == "" {
-			return errors.New("hooks.discord: hook " + d.Name + " is missing webhookURL")
-		}
-		if err := validateHookEvents(d.On, "hooks.discord."+d.Name); err != nil {
-			return err
-		}
-	}
-	for _, w := range cfg.Webhook {
-		if w.Name == "" {
-			return errors.New("hooks.webhook: each hook must have a name")
-		}
-		if w.WebhookURL == "" {
-			return errors.New("hooks.webhook: hook " + w.Name + " is missing webhookURL")
-		}
-		if w.RequestType != "" {
-			if _, ok := utils.FindInSliceFold(validWebhookMethods, w.RequestType); !ok {
-				return errors.New("hooks.webhook: hook " + w.Name + " has invalid requestType: " + w.RequestType)
-			}
-		}
-		if err := validateHookEvents(w.On, "hooks.webhook."+w.Name); err != nil {
-			return err
-		}
-	}
-	for _, s := range cfg.Subcommand {
-		if s.Name == "" {
-			return errors.New("hooks.subcommand: each hook must have a name")
-		}
-		if s.Command == "" {
-			return errors.New("hooks.subcommand: hook " + s.Name + " is missing command")
-		}
-		if err := validateHookEvents(s.On, "hooks.subcommand."+s.Name); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func validateHookEvents(on []string, hookPath string) error {
-	if len(on) == 0 {
-		return errors.New(hookPath + ": on must have at least one event")
-	}
-	for _, e := range on {
-		if _, ok := utils.FindInSliceFold(validHookEvents, e); !ok {
-			return errors.New(hookPath + ": unknown event: " + e +
-				" (valid: download.chapter, update.success, update.error)")
-		}
-	}
-	return nil
+	return errors.Join(errs...)
 }

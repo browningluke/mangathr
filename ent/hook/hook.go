@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/browningluke/mangathr/v2/ent"
+	"github.com/browningluke/mangathr/v3/ent"
 )
 
 // The ChapterFunc type is an adapter to allow the use of ordinary

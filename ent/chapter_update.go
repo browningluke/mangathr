@@ -11,9 +11,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/browningluke/mangathr/v2/ent/chapter"
-	"github.com/browningluke/mangathr/v2/ent/manga"
-	"github.com/browningluke/mangathr/v2/ent/predicate"
+	"github.com/browningluke/mangathr/v3/ent/chapter"
+	"github.com/browningluke/mangathr/v3/ent/manga"
+	"github.com/browningluke/mangathr/v3/ent/predicate"
 )
 
 // ChapterUpdate is the builder for updating Chapter entities.
@@ -24,131 +24,131 @@ type ChapterUpdate struct {
 }
 
 // Where appends a list predicates to the ChapterUpdate builder.
-func (cu *ChapterUpdate) Where(ps ...predicate.Chapter) *ChapterUpdate {
-	cu.mutation.Where(ps...)
-	return cu
+func (_u *ChapterUpdate) Where(ps ...predicate.Chapter) *ChapterUpdate {
+	_u.mutation.Where(ps...)
+	return _u
 }
 
 // SetChapterID sets the "ChapterID" field.
-func (cu *ChapterUpdate) SetChapterID(s string) *ChapterUpdate {
-	cu.mutation.SetChapterID(s)
-	return cu
+func (_u *ChapterUpdate) SetChapterID(v string) *ChapterUpdate {
+	_u.mutation.SetChapterID(v)
+	return _u
 }
 
 // SetNillableChapterID sets the "ChapterID" field if the given value is not nil.
-func (cu *ChapterUpdate) SetNillableChapterID(s *string) *ChapterUpdate {
-	if s != nil {
-		cu.SetChapterID(*s)
+func (_u *ChapterUpdate) SetNillableChapterID(v *string) *ChapterUpdate {
+	if v != nil {
+		_u.SetChapterID(*v)
 	}
-	return cu
+	return _u
 }
 
 // SetNum sets the "Num" field.
-func (cu *ChapterUpdate) SetNum(s string) *ChapterUpdate {
-	cu.mutation.SetNum(s)
-	return cu
+func (_u *ChapterUpdate) SetNum(v string) *ChapterUpdate {
+	_u.mutation.SetNum(v)
+	return _u
 }
 
 // SetNillableNum sets the "Num" field if the given value is not nil.
-func (cu *ChapterUpdate) SetNillableNum(s *string) *ChapterUpdate {
-	if s != nil {
-		cu.SetNum(*s)
+func (_u *ChapterUpdate) SetNillableNum(v *string) *ChapterUpdate {
+	if v != nil {
+		_u.SetNum(*v)
 	}
-	return cu
+	return _u
 }
 
 // SetTitle sets the "Title" field.
-func (cu *ChapterUpdate) SetTitle(s string) *ChapterUpdate {
-	cu.mutation.SetTitle(s)
-	return cu
+func (_u *ChapterUpdate) SetTitle(v string) *ChapterUpdate {
+	_u.mutation.SetTitle(v)
+	return _u
 }
 
 // SetNillableTitle sets the "Title" field if the given value is not nil.
-func (cu *ChapterUpdate) SetNillableTitle(s *string) *ChapterUpdate {
-	if s != nil {
-		cu.SetTitle(*s)
+func (_u *ChapterUpdate) SetNillableTitle(v *string) *ChapterUpdate {
+	if v != nil {
+		_u.SetTitle(*v)
 	}
-	return cu
+	return _u
 }
 
 // ClearTitle clears the value of the "Title" field.
-func (cu *ChapterUpdate) ClearTitle() *ChapterUpdate {
-	cu.mutation.ClearTitle()
-	return cu
+func (_u *ChapterUpdate) ClearTitle() *ChapterUpdate {
+	_u.mutation.ClearTitle()
+	return _u
 }
 
 // SetCreatedOn sets the "CreatedOn" field.
-func (cu *ChapterUpdate) SetCreatedOn(t time.Time) *ChapterUpdate {
-	cu.mutation.SetCreatedOn(t)
-	return cu
+func (_u *ChapterUpdate) SetCreatedOn(v time.Time) *ChapterUpdate {
+	_u.mutation.SetCreatedOn(v)
+	return _u
 }
 
 // SetNillableCreatedOn sets the "CreatedOn" field if the given value is not nil.
-func (cu *ChapterUpdate) SetNillableCreatedOn(t *time.Time) *ChapterUpdate {
-	if t != nil {
-		cu.SetCreatedOn(*t)
+func (_u *ChapterUpdate) SetNillableCreatedOn(v *time.Time) *ChapterUpdate {
+	if v != nil {
+		_u.SetCreatedOn(*v)
 	}
-	return cu
+	return _u
 }
 
 // ClearCreatedOn clears the value of the "CreatedOn" field.
-func (cu *ChapterUpdate) ClearCreatedOn() *ChapterUpdate {
-	cu.mutation.ClearCreatedOn()
-	return cu
+func (_u *ChapterUpdate) ClearCreatedOn() *ChapterUpdate {
+	_u.mutation.ClearCreatedOn()
+	return _u
 }
 
 // SetRegisteredOn sets the "RegisteredOn" field.
-func (cu *ChapterUpdate) SetRegisteredOn(t time.Time) *ChapterUpdate {
-	cu.mutation.SetRegisteredOn(t)
-	return cu
+func (_u *ChapterUpdate) SetRegisteredOn(v time.Time) *ChapterUpdate {
+	_u.mutation.SetRegisteredOn(v)
+	return _u
 }
 
 // SetNillableRegisteredOn sets the "RegisteredOn" field if the given value is not nil.
-func (cu *ChapterUpdate) SetNillableRegisteredOn(t *time.Time) *ChapterUpdate {
-	if t != nil {
-		cu.SetRegisteredOn(*t)
+func (_u *ChapterUpdate) SetNillableRegisteredOn(v *time.Time) *ChapterUpdate {
+	if v != nil {
+		_u.SetRegisteredOn(*v)
 	}
-	return cu
+	return _u
 }
 
 // SetMangaID sets the "Manga" edge to the Manga entity by ID.
-func (cu *ChapterUpdate) SetMangaID(id int) *ChapterUpdate {
-	cu.mutation.SetMangaID(id)
-	return cu
+func (_u *ChapterUpdate) SetMangaID(id int) *ChapterUpdate {
+	_u.mutation.SetMangaID(id)
+	return _u
 }
 
 // SetNillableMangaID sets the "Manga" edge to the Manga entity by ID if the given value is not nil.
-func (cu *ChapterUpdate) SetNillableMangaID(id *int) *ChapterUpdate {
+func (_u *ChapterUpdate) SetNillableMangaID(id *int) *ChapterUpdate {
 	if id != nil {
-		cu = cu.SetMangaID(*id)
+		_u = _u.SetMangaID(*id)
 	}
-	return cu
+	return _u
 }
 
 // SetManga sets the "Manga" edge to the Manga entity.
-func (cu *ChapterUpdate) SetManga(m *Manga) *ChapterUpdate {
-	return cu.SetMangaID(m.ID)
+func (_u *ChapterUpdate) SetManga(v *Manga) *ChapterUpdate {
+	return _u.SetMangaID(v.ID)
 }
 
 // Mutation returns the ChapterMutation object of the builder.
-func (cu *ChapterUpdate) Mutation() *ChapterMutation {
-	return cu.mutation
+func (_u *ChapterUpdate) Mutation() *ChapterMutation {
+	return _u.mutation
 }
 
 // ClearManga clears the "Manga" edge to the Manga entity.
-func (cu *ChapterUpdate) ClearManga() *ChapterUpdate {
-	cu.mutation.ClearManga()
-	return cu
+func (_u *ChapterUpdate) ClearManga() *ChapterUpdate {
+	_u.mutation.ClearManga()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
-func (cu *ChapterUpdate) Save(ctx context.Context) (int, error) {
-	return withHooks(ctx, cu.sqlSave, cu.mutation, cu.hooks)
+func (_u *ChapterUpdate) Save(ctx context.Context) (int, error) {
+	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
 // SaveX is like Save, but panics if an error occurs.
-func (cu *ChapterUpdate) SaveX(ctx context.Context) int {
-	affected, err := cu.Save(ctx)
+func (_u *ChapterUpdate) SaveX(ctx context.Context) int {
+	affected, err := _u.Save(ctx)
 	if err != nil {
 		panic(err)
 	}
@@ -156,49 +156,49 @@ func (cu *ChapterUpdate) SaveX(ctx context.Context) int {
 }
 
 // Exec executes the query.
-func (cu *ChapterUpdate) Exec(ctx context.Context) error {
-	_, err := cu.Save(ctx)
+func (_u *ChapterUpdate) Exec(ctx context.Context) error {
+	_, err := _u.Save(ctx)
 	return err
 }
 
 // ExecX is like Exec, but panics if an error occurs.
-func (cu *ChapterUpdate) ExecX(ctx context.Context) {
-	if err := cu.Exec(ctx); err != nil {
+func (_u *ChapterUpdate) ExecX(ctx context.Context) {
+	if err := _u.Exec(ctx); err != nil {
 		panic(err)
 	}
 }
 
-func (cu *ChapterUpdate) sqlSave(ctx context.Context) (n int, err error) {
+func (_u *ChapterUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(chapter.Table, chapter.Columns, sqlgraph.NewFieldSpec(chapter.FieldID, field.TypeInt))
-	if ps := cu.mutation.predicates; len(ps) > 0 {
+	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
 				ps[i](selector)
 			}
 		}
 	}
-	if value, ok := cu.mutation.ChapterID(); ok {
+	if value, ok := _u.mutation.ChapterID(); ok {
 		_spec.SetField(chapter.FieldChapterID, field.TypeString, value)
 	}
-	if value, ok := cu.mutation.Num(); ok {
+	if value, ok := _u.mutation.Num(); ok {
 		_spec.SetField(chapter.FieldNum, field.TypeString, value)
 	}
-	if value, ok := cu.mutation.Title(); ok {
+	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(chapter.FieldTitle, field.TypeString, value)
 	}
-	if cu.mutation.TitleCleared() {
+	if _u.mutation.TitleCleared() {
 		_spec.ClearField(chapter.FieldTitle, field.TypeString)
 	}
-	if value, ok := cu.mutation.CreatedOn(); ok {
+	if value, ok := _u.mutation.CreatedOn(); ok {
 		_spec.SetField(chapter.FieldCreatedOn, field.TypeTime, value)
 	}
-	if cu.mutation.CreatedOnCleared() {
+	if _u.mutation.CreatedOnCleared() {
 		_spec.ClearField(chapter.FieldCreatedOn, field.TypeTime)
 	}
-	if value, ok := cu.mutation.RegisteredOn(); ok {
+	if value, ok := _u.mutation.RegisteredOn(); ok {
 		_spec.SetField(chapter.FieldRegisteredOn, field.TypeTime, value)
 	}
-	if cu.mutation.MangaCleared() {
+	if _u.mutation.MangaCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: true,
@@ -211,7 +211,7 @@ func (cu *ChapterUpdate) sqlSave(ctx context.Context) (n int, err error) {
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := cu.mutation.MangaIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.MangaIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: true,
@@ -227,7 +227,7 @@ func (cu *ChapterUpdate) sqlSave(ctx context.Context) (n int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if n, err = sqlgraph.UpdateNodes(ctx, cu.driver, _spec); err != nil {
+	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{chapter.Label}
 		} else if sqlgraph.IsConstraintError(err) {
@@ -235,8 +235,8 @@ func (cu *ChapterUpdate) sqlSave(ctx context.Context) (n int, err error) {
 		}
 		return 0, err
 	}
-	cu.mutation.done = true
-	return n, nil
+	_u.mutation.done = true
+	return _node, nil
 }
 
 // ChapterUpdateOne is the builder for updating a single Chapter entity.
@@ -248,138 +248,138 @@ type ChapterUpdateOne struct {
 }
 
 // SetChapterID sets the "ChapterID" field.
-func (cuo *ChapterUpdateOne) SetChapterID(s string) *ChapterUpdateOne {
-	cuo.mutation.SetChapterID(s)
-	return cuo
+func (_u *ChapterUpdateOne) SetChapterID(v string) *ChapterUpdateOne {
+	_u.mutation.SetChapterID(v)
+	return _u
 }
 
 // SetNillableChapterID sets the "ChapterID" field if the given value is not nil.
-func (cuo *ChapterUpdateOne) SetNillableChapterID(s *string) *ChapterUpdateOne {
-	if s != nil {
-		cuo.SetChapterID(*s)
+func (_u *ChapterUpdateOne) SetNillableChapterID(v *string) *ChapterUpdateOne {
+	if v != nil {
+		_u.SetChapterID(*v)
 	}
-	return cuo
+	return _u
 }
 
 // SetNum sets the "Num" field.
-func (cuo *ChapterUpdateOne) SetNum(s string) *ChapterUpdateOne {
-	cuo.mutation.SetNum(s)
-	return cuo
+func (_u *ChapterUpdateOne) SetNum(v string) *ChapterUpdateOne {
+	_u.mutation.SetNum(v)
+	return _u
 }
 
 // SetNillableNum sets the "Num" field if the given value is not nil.
-func (cuo *ChapterUpdateOne) SetNillableNum(s *string) *ChapterUpdateOne {
-	if s != nil {
-		cuo.SetNum(*s)
+func (_u *ChapterUpdateOne) SetNillableNum(v *string) *ChapterUpdateOne {
+	if v != nil {
+		_u.SetNum(*v)
 	}
-	return cuo
+	return _u
 }
 
 // SetTitle sets the "Title" field.
-func (cuo *ChapterUpdateOne) SetTitle(s string) *ChapterUpdateOne {
-	cuo.mutation.SetTitle(s)
-	return cuo
+func (_u *ChapterUpdateOne) SetTitle(v string) *ChapterUpdateOne {
+	_u.mutation.SetTitle(v)
+	return _u
 }
 
 // SetNillableTitle sets the "Title" field if the given value is not nil.
-func (cuo *ChapterUpdateOne) SetNillableTitle(s *string) *ChapterUpdateOne {
-	if s != nil {
-		cuo.SetTitle(*s)
+func (_u *ChapterUpdateOne) SetNillableTitle(v *string) *ChapterUpdateOne {
+	if v != nil {
+		_u.SetTitle(*v)
 	}
-	return cuo
+	return _u
 }
 
 // ClearTitle clears the value of the "Title" field.
-func (cuo *ChapterUpdateOne) ClearTitle() *ChapterUpdateOne {
-	cuo.mutation.ClearTitle()
-	return cuo
+func (_u *ChapterUpdateOne) ClearTitle() *ChapterUpdateOne {
+	_u.mutation.ClearTitle()
+	return _u
 }
 
 // SetCreatedOn sets the "CreatedOn" field.
-func (cuo *ChapterUpdateOne) SetCreatedOn(t time.Time) *ChapterUpdateOne {
-	cuo.mutation.SetCreatedOn(t)
-	return cuo
+func (_u *ChapterUpdateOne) SetCreatedOn(v time.Time) *ChapterUpdateOne {
+	_u.mutation.SetCreatedOn(v)
+	return _u
 }
 
 // SetNillableCreatedOn sets the "CreatedOn" field if the given value is not nil.
-func (cuo *ChapterUpdateOne) SetNillableCreatedOn(t *time.Time) *ChapterUpdateOne {
-	if t != nil {
-		cuo.SetCreatedOn(*t)
+func (_u *ChapterUpdateOne) SetNillableCreatedOn(v *time.Time) *ChapterUpdateOne {
+	if v != nil {
+		_u.SetCreatedOn(*v)
 	}
-	return cuo
+	return _u
 }
 
 // ClearCreatedOn clears the value of the "CreatedOn" field.
-func (cuo *ChapterUpdateOne) ClearCreatedOn() *ChapterUpdateOne {
-	cuo.mutation.ClearCreatedOn()
-	return cuo
+func (_u *ChapterUpdateOne) ClearCreatedOn() *ChapterUpdateOne {
+	_u.mutation.ClearCreatedOn()
+	return _u
 }
 
 // SetRegisteredOn sets the "RegisteredOn" field.
-func (cuo *ChapterUpdateOne) SetRegisteredOn(t time.Time) *ChapterUpdateOne {
-	cuo.mutation.SetRegisteredOn(t)
-	return cuo
+func (_u *ChapterUpdateOne) SetRegisteredOn(v time.Time) *ChapterUpdateOne {
+	_u.mutation.SetRegisteredOn(v)
+	return _u
 }
 
 // SetNillableRegisteredOn sets the "RegisteredOn" field if the given value is not nil.
-func (cuo *ChapterUpdateOne) SetNillableRegisteredOn(t *time.Time) *ChapterUpdateOne {
-	if t != nil {
-		cuo.SetRegisteredOn(*t)
+func (_u *ChapterUpdateOne) SetNillableRegisteredOn(v *time.Time) *ChapterUpdateOne {
+	if v != nil {
+		_u.SetRegisteredOn(*v)
 	}
-	return cuo
+	return _u
 }
 
 // SetMangaID sets the "Manga" edge to the Manga entity by ID.
-func (cuo *ChapterUpdateOne) SetMangaID(id int) *ChapterUpdateOne {
-	cuo.mutation.SetMangaID(id)
-	return cuo
+func (_u *ChapterUpdateOne) SetMangaID(id int) *ChapterUpdateOne {
+	_u.mutation.SetMangaID(id)
+	return _u
 }
 
 // SetNillableMangaID sets the "Manga" edge to the Manga entity by ID if the given value is not nil.
-func (cuo *ChapterUpdateOne) SetNillableMangaID(id *int) *ChapterUpdateOne {
+func (_u *ChapterUpdateOne) SetNillableMangaID(id *int) *ChapterUpdateOne {
 	if id != nil {
-		cuo = cuo.SetMangaID(*id)
+		_u = _u.SetMangaID(*id)
 	}
-	return cuo
+	return _u
 }
 
 // SetManga sets the "Manga" edge to the Manga entity.
-func (cuo *ChapterUpdateOne) SetManga(m *Manga) *ChapterUpdateOne {
-	return cuo.SetMangaID(m.ID)
+func (_u *ChapterUpdateOne) SetManga(v *Manga) *ChapterUpdateOne {
+	return _u.SetMangaID(v.ID)
 }
 
 // Mutation returns the ChapterMutation object of the builder.
-func (cuo *ChapterUpdateOne) Mutation() *ChapterMutation {
-	return cuo.mutation
+func (_u *ChapterUpdateOne) Mutation() *ChapterMutation {
+	return _u.mutation
 }
 
 // ClearManga clears the "Manga" edge to the Manga entity.
-func (cuo *ChapterUpdateOne) ClearManga() *ChapterUpdateOne {
-	cuo.mutation.ClearManga()
-	return cuo
+func (_u *ChapterUpdateOne) ClearManga() *ChapterUpdateOne {
+	_u.mutation.ClearManga()
+	return _u
 }
 
 // Where appends a list predicates to the ChapterUpdate builder.
-func (cuo *ChapterUpdateOne) Where(ps ...predicate.Chapter) *ChapterUpdateOne {
-	cuo.mutation.Where(ps...)
-	return cuo
+func (_u *ChapterUpdateOne) Where(ps ...predicate.Chapter) *ChapterUpdateOne {
+	_u.mutation.Where(ps...)
+	return _u
 }
 
 // Select allows selecting one or more fields (columns) of the returned entity.
 // The default is selecting all fields defined in the entity schema.
-func (cuo *ChapterUpdateOne) Select(field string, fields ...string) *ChapterUpdateOne {
-	cuo.fields = append([]string{field}, fields...)
-	return cuo
+func (_u *ChapterUpdateOne) Select(field string, fields ...string) *ChapterUpdateOne {
+	_u.fields = append([]string{field}, fields...)
+	return _u
 }
 
 // Save executes the query and returns the updated Chapter entity.
-func (cuo *ChapterUpdateOne) Save(ctx context.Context) (*Chapter, error) {
-	return withHooks(ctx, cuo.sqlSave, cuo.mutation, cuo.hooks)
+func (_u *ChapterUpdateOne) Save(ctx context.Context) (*Chapter, error) {
+	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
 // SaveX is like Save, but panics if an error occurs.
-func (cuo *ChapterUpdateOne) SaveX(ctx context.Context) *Chapter {
-	node, err := cuo.Save(ctx)
+func (_u *ChapterUpdateOne) SaveX(ctx context.Context) *Chapter {
+	node, err := _u.Save(ctx)
 	if err != nil {
 		panic(err)
 	}
@@ -387,26 +387,26 @@ func (cuo *ChapterUpdateOne) SaveX(ctx context.Context) *Chapter {
 }
 
 // Exec executes the query on the entity.
-func (cuo *ChapterUpdateOne) Exec(ctx context.Context) error {
-	_, err := cuo.Save(ctx)
+func (_u *ChapterUpdateOne) Exec(ctx context.Context) error {
+	_, err := _u.Save(ctx)
 	return err
 }
 
 // ExecX is like Exec, but panics if an error occurs.
-func (cuo *ChapterUpdateOne) ExecX(ctx context.Context) {
-	if err := cuo.Exec(ctx); err != nil {
+func (_u *ChapterUpdateOne) ExecX(ctx context.Context) {
+	if err := _u.Exec(ctx); err != nil {
 		panic(err)
 	}
 }
 
-func (cuo *ChapterUpdateOne) sqlSave(ctx context.Context) (_node *Chapter, err error) {
+func (_u *ChapterUpdateOne) sqlSave(ctx context.Context) (_node *Chapter, err error) {
 	_spec := sqlgraph.NewUpdateSpec(chapter.Table, chapter.Columns, sqlgraph.NewFieldSpec(chapter.FieldID, field.TypeInt))
-	id, ok := cuo.mutation.ID()
+	id, ok := _u.mutation.ID()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Chapter.id" for update`)}
 	}
 	_spec.Node.ID.Value = id
-	if fields := cuo.fields; len(fields) > 0 {
+	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
 		_spec.Node.Columns = append(_spec.Node.Columns, chapter.FieldID)
 		for _, f := range fields {
@@ -418,35 +418,35 @@ func (cuo *ChapterUpdateOne) sqlSave(ctx context.Context) (_node *Chapter, err e
 			}
 		}
 	}
-	if ps := cuo.mutation.predicates; len(ps) > 0 {
+	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
 				ps[i](selector)
 			}
 		}
 	}
-	if value, ok := cuo.mutation.ChapterID(); ok {
+	if value, ok := _u.mutation.ChapterID(); ok {
 		_spec.SetField(chapter.FieldChapterID, field.TypeString, value)
 	}
-	if value, ok := cuo.mutation.Num(); ok {
+	if value, ok := _u.mutation.Num(); ok {
 		_spec.SetField(chapter.FieldNum, field.TypeString, value)
 	}
-	if value, ok := cuo.mutation.Title(); ok {
+	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(chapter.FieldTitle, field.TypeString, value)
 	}
-	if cuo.mutation.TitleCleared() {
+	if _u.mutation.TitleCleared() {
 		_spec.ClearField(chapter.FieldTitle, field.TypeString)
 	}
-	if value, ok := cuo.mutation.CreatedOn(); ok {
+	if value, ok := _u.mutation.CreatedOn(); ok {
 		_spec.SetField(chapter.FieldCreatedOn, field.TypeTime, value)
 	}
-	if cuo.mutation.CreatedOnCleared() {
+	if _u.mutation.CreatedOnCleared() {
 		_spec.ClearField(chapter.FieldCreatedOn, field.TypeTime)
 	}
-	if value, ok := cuo.mutation.RegisteredOn(); ok {
+	if value, ok := _u.mutation.RegisteredOn(); ok {
 		_spec.SetField(chapter.FieldRegisteredOn, field.TypeTime, value)
 	}
-	if cuo.mutation.MangaCleared() {
+	if _u.mutation.MangaCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: true,
@@ -459,7 +459,7 @@ func (cuo *ChapterUpdateOne) sqlSave(ctx context.Context) (_node *Chapter, err e
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := cuo.mutation.MangaIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.MangaIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: true,
@@ -475,10 +475,10 @@ func (cuo *ChapterUpdateOne) sqlSave(ctx context.Context) (_node *Chapter, err e
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	_node = &Chapter{config: cuo.config}
+	_node = &Chapter{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues
-	if err = sqlgraph.UpdateNode(ctx, cuo.driver, _spec); err != nil {
+	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{chapter.Label}
 		} else if sqlgraph.IsConstraintError(err) {
@@ -486,6 +486,6 @@ func (cuo *ChapterUpdateOne) sqlSave(ctx context.Context) (_node *Chapter, err e
 		}
 		return nil, err
 	}
-	cuo.mutation.done = true
+	_u.mutation.done = true
 	return _node, nil
 }

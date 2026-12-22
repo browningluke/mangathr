@@ -3,8 +3,8 @@
 package ent
 
 import (
-	"github.com/browningluke/mangathr/v2/ent/manga"
-	"github.com/browningluke/mangathr/v2/ent/schema"
+	"github.com/browningluke/mangathr/v3/ent/manga"
+	"github.com/browningluke/mangathr/v3/ent/schema"
 )
 
 // The init function reads all schema descriptors with runtime code

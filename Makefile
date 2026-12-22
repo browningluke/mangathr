@@ -17,7 +17,7 @@ SHELL      = /usr/bin/env sh
 GIT_COMMIT = $(shell git rev-parse HEAD 2>/dev/null)
 GIT_SHA    = $(shell git rev-parse --short HEAD 2>/dev/null)
 GIT_TAG    = $(shell git describe --tags --abbrev=0 --exact-match 2>/dev/null)
-LDFLAGS   += -X github.com/browningluke/mangathr/v2/internal/version.sha=${GIT_SHA}
+LDFLAGS   += -X github.com/browningluke/mangathr/v3/internal/version.sha=${GIT_SHA}
 
 ifdef VERSION
 	BINARY_VERSION = $(VERSION)
@@ -26,7 +26,7 @@ BINARY_VERSION ?= ${GIT_TAG}
 
 # Only set Version if building a tag or VERSION is set
 ifneq ($(BINARY_VERSION),)
-	LDFLAGS += -X github.com/browningluke/mangathr/v2/internal/version.version=${BINARY_VERSION}
+	LDFLAGS += -X github.com/browningluke/mangathr/v3/internal/version.version=${BINARY_VERSION}
 endif
 
 # Default target

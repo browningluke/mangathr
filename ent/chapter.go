@@ -9,8 +9,8 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/browningluke/mangathr/v2/ent/chapter"
-	"github.com/browningluke/mangathr/v2/ent/manga"
+	"github.com/browningluke/mangathr/v3/ent/chapter"
+	"github.com/browningluke/mangathr/v3/ent/manga"
 )
 
 // Chapter is the model entity for the Chapter schema.
@@ -77,7 +77,7 @@ func (*Chapter) scanValues(columns []string) ([]any, error) {
 
 // assignValues assigns the values that were returned from sql.Rows (after scanning)
 // to the Chapter fields.
-func (c *Chapter) assignValues(columns []string, values []any) error {
+func (_m *Chapter) assignValues(columns []string, values []any) error {
 	if m, n := len(values), len(columns); m < n {
 		return fmt.Errorf("mismatch number of scan values: %d != %d", m, n)
 	}
@@ -88,46 +88,46 @@ func (c *Chapter) assignValues(columns []string, values []any) error {
 			if !ok {
 				return fmt.Errorf("unexpected type %T for field id", value)
 			}
-			c.ID = int(value.Int64)
+			_m.ID = int(value.Int64)
 		case chapter.FieldChapterID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field ChapterID", values[i])
 			} else if value.Valid {
-				c.ChapterID = value.String
+				_m.ChapterID = value.String
 			}
 		case chapter.FieldNum:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field Num", values[i])
 			} else if value.Valid {
-				c.Num = value.String
+				_m.Num = value.String
 			}
 		case chapter.FieldTitle:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field Title", values[i])
 			} else if value.Valid {
-				c.Title = value.String
+				_m.Title = value.String
 			}
 		case chapter.FieldCreatedOn:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field CreatedOn", values[i])
 			} else if value.Valid {
-				c.CreatedOn = value.Time
+				_m.CreatedOn = value.Time
 			}
 		case chapter.FieldRegisteredOn:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field RegisteredOn", values[i])
 			} else if value.Valid {
-				c.RegisteredOn = value.Time
+				_m.RegisteredOn = value.Time
 			}
 		case chapter.ForeignKeys[0]:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for edge-field manga_chapters", value)
 			} else if value.Valid {
-				c.manga_chapters = new(int)
-				*c.manga_chapters = int(value.Int64)
+				_m.manga_chapters = new(int)
+				*_m.manga_chapters = int(value.Int64)
 			}
 		default:
-			c.selectValues.Set(columns[i], values[i])
+			_m.selectValues.Set(columns[i], values[i])
 		}
 	}
 	return nil
@@ -135,52 +135,52 @@ func (c *Chapter) assignValues(columns []string, values []any) error {
 
 // Value returns the ent.Value that was dynamically selected and assigned to the Chapter.
 // This includes values selected through modifiers, order, etc.
-func (c *Chapter) Value(name string) (ent.Value, error) {
-	return c.selectValues.Get(name)
+func (_m *Chapter) Value(name string) (ent.Value, error) {
+	return _m.selectValues.Get(name)
 }
 
 // QueryManga queries the "Manga" edge of the Chapter entity.
-func (c *Chapter) QueryManga() *MangaQuery {
-	return NewChapterClient(c.config).QueryManga(c)
+func (_m *Chapter) QueryManga() *MangaQuery {
+	return NewChapterClient(_m.config).QueryManga(_m)
 }
 
 // Update returns a builder for updating this Chapter.
 // Note that you need to call Chapter.Unwrap() before calling this method if this Chapter
 // was returned from a transaction, and the transaction was committed or rolled back.
-func (c *Chapter) Update() *ChapterUpdateOne {
-	return NewChapterClient(c.config).UpdateOne(c)
+func (_m *Chapter) Update() *ChapterUpdateOne {
+	return NewChapterClient(_m.config).UpdateOne(_m)
 }
 
 // Unwrap unwraps the Chapter entity that was returned from a transaction after it was closed,
 // so that all future queries will be executed through the driver which created the transaction.
-func (c *Chapter) Unwrap() *Chapter {
-	_tx, ok := c.config.driver.(*txDriver)
+func (_m *Chapter) Unwrap() *Chapter {
+	_tx, ok := _m.config.driver.(*txDriver)
 	if !ok {
 		panic("ent: Chapter is not a transactional entity")
 	}
-	c.config.driver = _tx.drv
-	return c
+	_m.config.driver = _tx.drv
+	return _m
 }
 
 // String implements the fmt.Stringer.
-func (c *Chapter) String() string {
+func (_m *Chapter) String() string {
 	var builder strings.Builder
 	builder.WriteString("Chapter(")
-	builder.WriteString(fmt.Sprintf("id=%v, ", c.ID))
+	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("ChapterID=")
-	builder.WriteString(c.ChapterID)
+	builder.WriteString(_m.ChapterID)
 	builder.WriteString(", ")
 	builder.WriteString("Num=")
-	builder.WriteString(c.Num)
+	builder.WriteString(_m.Num)
 	builder.WriteString(", ")
 	builder.WriteString("Title=")
-	builder.WriteString(c.Title)
+	builder.WriteString(_m.Title)
 	builder.WriteString(", ")
 	builder.WriteString("CreatedOn=")
-	builder.WriteString(c.CreatedOn.Format(time.ANSIC))
+	builder.WriteString(_m.CreatedOn.Format(time.ANSIC))
 	builder.WriteString(", ")
 	builder.WriteString("RegisteredOn=")
-	builder.WriteString(c.RegisteredOn.Format(time.ANSIC))
+	builder.WriteString(_m.RegisteredOn.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
 }

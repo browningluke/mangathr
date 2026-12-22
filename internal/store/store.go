@@ -1,0 +1,217 @@
+// Package store is a thin wrapper over the ent client: open/migrate the
+// database and the handful of queries mangathr needs.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
+	"github.com/lib/pq"
+	_ "modernc.org/sqlite"
+
+	"github.com/browningluke/mangathr/v3/ent"
+	"github.com/browningluke/mangathr/v3/ent/chapter"
+	"github.com/browningluke/mangathr/v3/ent/manga"
+	"github.com/browningluke/mangathr/v3/internal/config"
+)
+
+type Store struct{ c *ent.Client }
+
+// Manga is a tracked series row (with its chapters loaded by List/Find).
+type Manga = ent.Manga
+
+// Seen is a chapter recorded as already downloaded.
+type Seen struct{ ID, Num, Title string }
+
+func Open(ctx context.Context, cfg config.Database) (*Store, error) {
+	var (
+		db      *sql.DB
+		d       string
+		err     error
+		migrate = cfg.AutoMigrate
+	)
+	switch cfg.Driver {
+	case "sqlite":
+		if err := os.MkdirAll(filepath.Dir(cfg.SQLite.Path), 0o755); err != nil {
+			return nil, err
+		}
+		d = dialect.SQLite
+		db, err = sql.Open("sqlite", "file:"+cfg.SQLite.Path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+		if err != nil {
+			return nil, err
+		}
+		// ponytail: one connection serialises writes; fine for a CLI, avoids SQLITE_BUSY under -j.
+		db.SetMaxOpenConns(1)
+		migrate = true // additive + idempotent; a fresh file needs it anyway
+	case "postgres":
+		p := cfg.Postgres
+		if p.CreateDatabase {
+			if err := createDatabase(ctx, p); err != nil {
+				return nil, fmt.Errorf("create database: %w", err)
+			}
+		}
+		d = dialect.Postgres
+		db, err = sql.Open("postgres", pgDSN(p, p.DBName))
+	default:
+		return nil, fmt.Errorf("unknown database driver %q", cfg.Driver)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	c := ent.NewClient(ent.Driver(entsql.OpenDB(d, db)))
+	if migrate {
+		slog.Debug("migrating database", "driver", cfg.Driver)
+		if err := c.Schema.Create(ctx); err != nil {
+			c.Close()
+			return nil, hint(err)
+		}
+	}
+	if _, err := c.Manga.Query().Count(ctx); err != nil {
+		c.Close()
+		return nil, hint(err)
+	}
+	return &Store{c: c}, nil
+}
+
+func (s *Store) Close() error { return s.c.Close() }
+
+func pgDSN(p config.Postgres, db string) string {
+	return fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s %s",
+		p.Host, p.Port, p.User, p.Password, db, p.SSLMode, p.Opts)
+}
+
+func createDatabase(ctx context.Context, p config.Postgres) error {
+	db, err := sql.Open("postgres", pgDSN(p, "postgres"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var exists bool
+	err = db.QueryRowContext(ctx,
+		"SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname = $1)", p.DBName).Scan(&exists)
+	if err != nil || exists {
+		return err
+	}
+	_, err = db.ExecContext(ctx, "CREATE DATABASE "+pq.QuoteIdentifier(p.DBName))
+	if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "42P04" { // created concurrently
+		return nil
+	}
+	return err
+}
+
+func hint(err error) error {
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "does not exist") && strings.Contains(msg, "database"):
+		return fmt.Errorf("%w (create it, or set database.postgres.createDatabase: true)", err)
+	case strings.Contains(msg, `relation "mangas" does not exist`):
+		return fmt.Errorf("%w (database not migrated; set database.autoMigrate: true)", err)
+	case strings.Contains(msg, "password authentication failed"):
+		return fmt.Errorf("%w (check database.postgres credentials)", err)
+	case strings.Contains(msg, "unable to open database file"):
+		return fmt.Errorf("%w (check database.sqlite.path exists and is writable)", err)
+	}
+	return err
+}
+
+// List returns every tracked manga with its chapters.
+func (s *Store) List(ctx context.Context) ([]*Manga, error) {
+	return s.c.Manga.Query().WithChapters().Order(ent.Asc(manga.FieldTitle)).All(ctx)
+}
+
+// Find returns the tracked manga, or nil if it isn't tracked. Source matches case-insensitively.
+func (s *Store) Find(ctx context.Context, source, mangaID string) (*Manga, error) {
+	m, err := s.c.Manga.Query().
+		Where(manga.SourceEqualFold(source), manga.MangaID(mangaID)).
+		WithChapters().First(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	return m, err
+}
+
+// Track inserts a manga and marks seen chapters as already downloaded, atomically.
+func (s *Store) Track(ctx context.Context, m Manga, seen []Seen) (*Manga, error) {
+	tx, err := s.c.Tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	row, err := tx.Manga.Create().
+		SetMangaID(m.MangaID).SetSource(m.Source).SetTitle(m.Title).SetMapping(m.Mapping).
+		SetFilteredGroups(nonNil(m.FilteredGroups)).SetExcludedGroups(nonNil(m.ExcludedGroups)).
+		SetRegisteredOn(time.Now()).Save(ctx)
+	if err == nil {
+		err = markSeen(ctx, tx.Client(), row, seen)
+	}
+	if err != nil {
+		tx.Rollback()
+		return nil, err
+	}
+	return row, tx.Commit()
+}
+
+// MarkSeen records chapters as downloaded for m.
+func (s *Store) MarkSeen(ctx context.Context, m *Manga, seen []Seen) error {
+	return markSeen(ctx, s.c, m, seen)
+}
+
+func markSeen(ctx context.Context, c *ent.Client, m *Manga, seen []Seen) error {
+	if len(seen) == 0 {
+		return nil
+	}
+	now := time.Now()
+	bulk := make([]*ent.ChapterCreate, len(seen))
+	for i, ch := range seen {
+		bulk[i] = c.Chapter.Create().SetChapterID(ch.ID).SetNum(ch.Num).
+			SetNillableTitle(nilIfEmpty(ch.Title)).SetRegisteredOn(now).SetMangaID(m.ID)
+	}
+	// ponytail: batches of 500 stay under SQLite's bound-variable limit.
+	for len(bulk) > 0 {
+		n := min(len(bulk), 500)
+		if err := c.Chapter.CreateBulk(bulk[:n]...).Exec(ctx); err != nil {
+			return err
+		}
+		bulk = bulk[n:]
+	}
+	return nil
+}
+
+// Untrack deletes m and its chapters.
+func (s *Store) Untrack(ctx context.Context, m *Manga) error {
+	tx, err := s.c.Tx(ctx)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Chapter.Delete().Where(chapter.HasMangaWith(manga.ID(m.ID))).Exec(ctx); err != nil {
+		tx.Rollback()
+		return err
+	}
+	if err := tx.Manga.DeleteOneID(m.ID).Exec(ctx); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+func nilIfEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}

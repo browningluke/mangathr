@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/browningluke/mangathr/v2/ent/manga"
+	"github.com/browningluke/mangathr/v3/ent/manga"
 )
 
 // Manga is the model entity for the Manga schema.
@@ -78,7 +78,7 @@ func (*Manga) scanValues(columns []string) ([]any, error) {
 
 // assignValues assigns the values that were returned from sql.Rows (after scanning)
 // to the Manga fields.
-func (m *Manga) assignValues(columns []string, values []any) error {
+func (_m *Manga) assignValues(columns []string, values []any) error {
 	if m, n := len(values), len(columns); m < n {
 		return fmt.Errorf("mismatch number of scan values: %d != %d", m, n)
 	}
@@ -89,42 +89,42 @@ func (m *Manga) assignValues(columns []string, values []any) error {
 			if !ok {
 				return fmt.Errorf("unexpected type %T for field id", value)
 			}
-			m.ID = int(value.Int64)
+			_m.ID = int(value.Int64)
 		case manga.FieldMangaID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field MangaID", values[i])
 			} else if value.Valid {
-				m.MangaID = value.String
+				_m.MangaID = value.String
 			}
 		case manga.FieldSource:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field Source", values[i])
 			} else if value.Valid {
-				m.Source = value.String
+				_m.Source = value.String
 			}
 		case manga.FieldTitle:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field Title", values[i])
 			} else if value.Valid {
-				m.Title = value.String
+				_m.Title = value.String
 			}
 		case manga.FieldMapping:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field Mapping", values[i])
 			} else if value.Valid {
-				m.Mapping = value.String
+				_m.Mapping = value.String
 			}
 		case manga.FieldRegisteredOn:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field RegisteredOn", values[i])
 			} else if value.Valid {
-				m.RegisteredOn = value.Time
+				_m.RegisteredOn = value.Time
 			}
 		case manga.FieldFilteredGroups:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field FilteredGroups", values[i])
 			} else if value != nil && len(*value) > 0 {
-				if err := json.Unmarshal(*value, &m.FilteredGroups); err != nil {
+				if err := json.Unmarshal(*value, &_m.FilteredGroups); err != nil {
 					return fmt.Errorf("unmarshal field FilteredGroups: %w", err)
 				}
 			}
@@ -132,12 +132,12 @@ func (m *Manga) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field ExcludedGroups", values[i])
 			} else if value != nil && len(*value) > 0 {
-				if err := json.Unmarshal(*value, &m.ExcludedGroups); err != nil {
+				if err := json.Unmarshal(*value, &_m.ExcludedGroups); err != nil {
 					return fmt.Errorf("unmarshal field ExcludedGroups: %w", err)
 				}
 			}
 		default:
-			m.selectValues.Set(columns[i], values[i])
+			_m.selectValues.Set(columns[i], values[i])
 		}
 	}
 	return nil
@@ -145,58 +145,58 @@ func (m *Manga) assignValues(columns []string, values []any) error {
 
 // Value returns the ent.Value that was dynamically selected and assigned to the Manga.
 // This includes values selected through modifiers, order, etc.
-func (m *Manga) Value(name string) (ent.Value, error) {
-	return m.selectValues.Get(name)
+func (_m *Manga) Value(name string) (ent.Value, error) {
+	return _m.selectValues.Get(name)
 }
 
 // QueryChapters queries the "Chapters" edge of the Manga entity.
-func (m *Manga) QueryChapters() *ChapterQuery {
-	return NewMangaClient(m.config).QueryChapters(m)
+func (_m *Manga) QueryChapters() *ChapterQuery {
+	return NewMangaClient(_m.config).QueryChapters(_m)
 }
 
 // Update returns a builder for updating this Manga.
 // Note that you need to call Manga.Unwrap() before calling this method if this Manga
 // was returned from a transaction, and the transaction was committed or rolled back.
-func (m *Manga) Update() *MangaUpdateOne {
-	return NewMangaClient(m.config).UpdateOne(m)
+func (_m *Manga) Update() *MangaUpdateOne {
+	return NewMangaClient(_m.config).UpdateOne(_m)
 }
 
 // Unwrap unwraps the Manga entity that was returned from a transaction after it was closed,
 // so that all future queries will be executed through the driver which created the transaction.
-func (m *Manga) Unwrap() *Manga {
-	_tx, ok := m.config.driver.(*txDriver)
+func (_m *Manga) Unwrap() *Manga {
+	_tx, ok := _m.config.driver.(*txDriver)
 	if !ok {
 		panic("ent: Manga is not a transactional entity")
 	}
-	m.config.driver = _tx.drv
-	return m
+	_m.config.driver = _tx.drv
+	return _m
 }
 
 // String implements the fmt.Stringer.
-func (m *Manga) String() string {
+func (_m *Manga) String() string {
 	var builder strings.Builder
 	builder.WriteString("Manga(")
-	builder.WriteString(fmt.Sprintf("id=%v, ", m.ID))
+	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("MangaID=")
-	builder.WriteString(m.MangaID)
+	builder.WriteString(_m.MangaID)
 	builder.WriteString(", ")
 	builder.WriteString("Source=")
-	builder.WriteString(m.Source)
+	builder.WriteString(_m.Source)
 	builder.WriteString(", ")
 	builder.WriteString("Title=")
-	builder.WriteString(m.Title)
+	builder.WriteString(_m.Title)
 	builder.WriteString(", ")
 	builder.WriteString("Mapping=")
-	builder.WriteString(m.Mapping)
+	builder.WriteString(_m.Mapping)
 	builder.WriteString(", ")
 	builder.WriteString("RegisteredOn=")
-	builder.WriteString(m.RegisteredOn.Format(time.ANSIC))
+	builder.WriteString(_m.RegisteredOn.Format(time.ANSIC))
 	builder.WriteString(", ")
 	builder.WriteString("FilteredGroups=")
-	builder.WriteString(fmt.Sprintf("%v", m.FilteredGroups))
+	builder.WriteString(fmt.Sprintf("%v", _m.FilteredGroups))
 	builder.WriteString(", ")
 	builder.WriteString("ExcludedGroups=")
-	builder.WriteString(fmt.Sprintf("%v", m.ExcludedGroups))
+	builder.WriteString(fmt.Sprintf("%v", _m.ExcludedGroups))
 	builder.WriteByte(')')
 	return builder.String()
 }

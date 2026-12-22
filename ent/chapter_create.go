@@ -10,8 +10,8 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/browningluke/mangathr/v2/ent/chapter"
-	"github.com/browningluke/mangathr/v2/ent/manga"
+	"github.com/browningluke/mangathr/v3/ent/chapter"
+	"github.com/browningluke/mangathr/v3/ent/manga"
 )
 
 // ChapterCreate is the builder for creating a Chapter entity.
@@ -22,83 +22,83 @@ type ChapterCreate struct {
 }
 
 // SetChapterID sets the "ChapterID" field.
-func (cc *ChapterCreate) SetChapterID(s string) *ChapterCreate {
-	cc.mutation.SetChapterID(s)
-	return cc
+func (_c *ChapterCreate) SetChapterID(v string) *ChapterCreate {
+	_c.mutation.SetChapterID(v)
+	return _c
 }
 
 // SetNum sets the "Num" field.
-func (cc *ChapterCreate) SetNum(s string) *ChapterCreate {
-	cc.mutation.SetNum(s)
-	return cc
+func (_c *ChapterCreate) SetNum(v string) *ChapterCreate {
+	_c.mutation.SetNum(v)
+	return _c
 }
 
 // SetTitle sets the "Title" field.
-func (cc *ChapterCreate) SetTitle(s string) *ChapterCreate {
-	cc.mutation.SetTitle(s)
-	return cc
+func (_c *ChapterCreate) SetTitle(v string) *ChapterCreate {
+	_c.mutation.SetTitle(v)
+	return _c
 }
 
 // SetNillableTitle sets the "Title" field if the given value is not nil.
-func (cc *ChapterCreate) SetNillableTitle(s *string) *ChapterCreate {
-	if s != nil {
-		cc.SetTitle(*s)
+func (_c *ChapterCreate) SetNillableTitle(v *string) *ChapterCreate {
+	if v != nil {
+		_c.SetTitle(*v)
 	}
-	return cc
+	return _c
 }
 
 // SetCreatedOn sets the "CreatedOn" field.
-func (cc *ChapterCreate) SetCreatedOn(t time.Time) *ChapterCreate {
-	cc.mutation.SetCreatedOn(t)
-	return cc
+func (_c *ChapterCreate) SetCreatedOn(v time.Time) *ChapterCreate {
+	_c.mutation.SetCreatedOn(v)
+	return _c
 }
 
 // SetNillableCreatedOn sets the "CreatedOn" field if the given value is not nil.
-func (cc *ChapterCreate) SetNillableCreatedOn(t *time.Time) *ChapterCreate {
-	if t != nil {
-		cc.SetCreatedOn(*t)
+func (_c *ChapterCreate) SetNillableCreatedOn(v *time.Time) *ChapterCreate {
+	if v != nil {
+		_c.SetCreatedOn(*v)
 	}
-	return cc
+	return _c
 }
 
 // SetRegisteredOn sets the "RegisteredOn" field.
-func (cc *ChapterCreate) SetRegisteredOn(t time.Time) *ChapterCreate {
-	cc.mutation.SetRegisteredOn(t)
-	return cc
+func (_c *ChapterCreate) SetRegisteredOn(v time.Time) *ChapterCreate {
+	_c.mutation.SetRegisteredOn(v)
+	return _c
 }
 
 // SetMangaID sets the "Manga" edge to the Manga entity by ID.
-func (cc *ChapterCreate) SetMangaID(id int) *ChapterCreate {
-	cc.mutation.SetMangaID(id)
-	return cc
+func (_c *ChapterCreate) SetMangaID(id int) *ChapterCreate {
+	_c.mutation.SetMangaID(id)
+	return _c
 }
 
 // SetNillableMangaID sets the "Manga" edge to the Manga entity by ID if the given value is not nil.
-func (cc *ChapterCreate) SetNillableMangaID(id *int) *ChapterCreate {
+func (_c *ChapterCreate) SetNillableMangaID(id *int) *ChapterCreate {
 	if id != nil {
-		cc = cc.SetMangaID(*id)
+		_c = _c.SetMangaID(*id)
 	}
-	return cc
+	return _c
 }
 
 // SetManga sets the "Manga" edge to the Manga entity.
-func (cc *ChapterCreate) SetManga(m *Manga) *ChapterCreate {
-	return cc.SetMangaID(m.ID)
+func (_c *ChapterCreate) SetManga(v *Manga) *ChapterCreate {
+	return _c.SetMangaID(v.ID)
 }
 
 // Mutation returns the ChapterMutation object of the builder.
-func (cc *ChapterCreate) Mutation() *ChapterMutation {
-	return cc.mutation
+func (_c *ChapterCreate) Mutation() *ChapterMutation {
+	return _c.mutation
 }
 
 // Save creates the Chapter in the database.
-func (cc *ChapterCreate) Save(ctx context.Context) (*Chapter, error) {
-	return withHooks(ctx, cc.sqlSave, cc.mutation, cc.hooks)
+func (_c *ChapterCreate) Save(ctx context.Context) (*Chapter, error) {
+	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
 // SaveX calls Save and panics if Save returns an error.
-func (cc *ChapterCreate) SaveX(ctx context.Context) *Chapter {
-	v, err := cc.Save(ctx)
+func (_c *ChapterCreate) SaveX(ctx context.Context) *Chapter {
+	v, err := _c.Save(ctx)
 	if err != nil {
 		panic(err)
 	}
@@ -106,38 +106,38 @@ func (cc *ChapterCreate) SaveX(ctx context.Context) *Chapter {
 }
 
 // Exec executes the query.
-func (cc *ChapterCreate) Exec(ctx context.Context) error {
-	_, err := cc.Save(ctx)
+func (_c *ChapterCreate) Exec(ctx context.Context) error {
+	_, err := _c.Save(ctx)
 	return err
 }
 
 // ExecX is like Exec, but panics if an error occurs.
-func (cc *ChapterCreate) ExecX(ctx context.Context) {
-	if err := cc.Exec(ctx); err != nil {
+func (_c *ChapterCreate) ExecX(ctx context.Context) {
+	if err := _c.Exec(ctx); err != nil {
 		panic(err)
 	}
 }
 
 // check runs all checks and user-defined validators on the builder.
-func (cc *ChapterCreate) check() error {
-	if _, ok := cc.mutation.ChapterID(); !ok {
+func (_c *ChapterCreate) check() error {
+	if _, ok := _c.mutation.ChapterID(); !ok {
 		return &ValidationError{Name: "ChapterID", err: errors.New(`ent: missing required field "Chapter.ChapterID"`)}
 	}
-	if _, ok := cc.mutation.Num(); !ok {
+	if _, ok := _c.mutation.Num(); !ok {
 		return &ValidationError{Name: "Num", err: errors.New(`ent: missing required field "Chapter.Num"`)}
 	}
-	if _, ok := cc.mutation.RegisteredOn(); !ok {
+	if _, ok := _c.mutation.RegisteredOn(); !ok {
 		return &ValidationError{Name: "RegisteredOn", err: errors.New(`ent: missing required field "Chapter.RegisteredOn"`)}
 	}
 	return nil
 }
 
-func (cc *ChapterCreate) sqlSave(ctx context.Context) (*Chapter, error) {
-	if err := cc.check(); err != nil {
+func (_c *ChapterCreate) sqlSave(ctx context.Context) (*Chapter, error) {
+	if err := _c.check(); err != nil {
 		return nil, err
 	}
-	_node, _spec := cc.createSpec()
-	if err := sqlgraph.CreateNode(ctx, cc.driver, _spec); err != nil {
+	_node, _spec := _c.createSpec()
+	if err := sqlgraph.CreateNode(ctx, _c.driver, _spec); err != nil {
 		if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -145,37 +145,37 @@ func (cc *ChapterCreate) sqlSave(ctx context.Context) (*Chapter, error) {
 	}
 	id := _spec.ID.Value.(int64)
 	_node.ID = int(id)
-	cc.mutation.id = &_node.ID
-	cc.mutation.done = true
+	_c.mutation.id = &_node.ID
+	_c.mutation.done = true
 	return _node, nil
 }
 
-func (cc *ChapterCreate) createSpec() (*Chapter, *sqlgraph.CreateSpec) {
+func (_c *ChapterCreate) createSpec() (*Chapter, *sqlgraph.CreateSpec) {
 	var (
-		_node = &Chapter{config: cc.config}
+		_node = &Chapter{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(chapter.Table, sqlgraph.NewFieldSpec(chapter.FieldID, field.TypeInt))
 	)
-	if value, ok := cc.mutation.ChapterID(); ok {
+	if value, ok := _c.mutation.ChapterID(); ok {
 		_spec.SetField(chapter.FieldChapterID, field.TypeString, value)
 		_node.ChapterID = value
 	}
-	if value, ok := cc.mutation.Num(); ok {
+	if value, ok := _c.mutation.Num(); ok {
 		_spec.SetField(chapter.FieldNum, field.TypeString, value)
 		_node.Num = value
 	}
-	if value, ok := cc.mutation.Title(); ok {
+	if value, ok := _c.mutation.Title(); ok {
 		_spec.SetField(chapter.FieldTitle, field.TypeString, value)
 		_node.Title = value
 	}
-	if value, ok := cc.mutation.CreatedOn(); ok {
+	if value, ok := _c.mutation.CreatedOn(); ok {
 		_spec.SetField(chapter.FieldCreatedOn, field.TypeTime, value)
 		_node.CreatedOn = value
 	}
-	if value, ok := cc.mutation.RegisteredOn(); ok {
+	if value, ok := _c.mutation.RegisteredOn(); ok {
 		_spec.SetField(chapter.FieldRegisteredOn, field.TypeTime, value)
 		_node.RegisteredOn = value
 	}
-	if nodes := cc.mutation.MangaIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.MangaIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: true,
@@ -203,16 +203,16 @@ type ChapterCreateBulk struct {
 }
 
 // Save creates the Chapter entities in the database.
-func (ccb *ChapterCreateBulk) Save(ctx context.Context) ([]*Chapter, error) {
-	if ccb.err != nil {
-		return nil, ccb.err
+func (_c *ChapterCreateBulk) Save(ctx context.Context) ([]*Chapter, error) {
+	if _c.err != nil {
+		return nil, _c.err
 	}
-	specs := make([]*sqlgraph.CreateSpec, len(ccb.builders))
-	nodes := make([]*Chapter, len(ccb.builders))
-	mutators := make([]Mutator, len(ccb.builders))
-	for i := range ccb.builders {
+	specs := make([]*sqlgraph.CreateSpec, len(_c.builders))
+	nodes := make([]*Chapter, len(_c.builders))
+	mutators := make([]Mutator, len(_c.builders))
+	for i := range _c.builders {
 		func(i int, root context.Context) {
-			builder := ccb.builders[i]
+			builder := _c.builders[i]
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*ChapterMutation)
 				if !ok {
@@ -225,11 +225,11 @@ func (ccb *ChapterCreateBulk) Save(ctx context.Context) ([]*Chapter, error) {
 				var err error
 				nodes[i], specs[i] = builder.createSpec()
 				if i < len(mutators)-1 {
-					_, err = mutators[i+1].Mutate(root, ccb.builders[i+1].mutation)
+					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
 					// Invoke the actual operation on the latest mutation in the chain.
-					if err = sqlgraph.BatchCreate(ctx, ccb.driver, spec); err != nil {
+					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
 							err = &ConstraintError{msg: err.Error(), wrap: err}
 						}
@@ -253,7 +253,7 @@ func (ccb *ChapterCreateBulk) Save(ctx context.Context) ([]*Chapter, error) {
 		}(i, ctx)
 	}
 	if len(mutators) > 0 {
-		if _, err := mutators[0].Mutate(ctx, ccb.builders[0].mutation); err != nil {
+		if _, err := mutators[0].Mutate(ctx, _c.builders[0].mutation); err != nil {
 			return nil, err
 		}
 	}
@@ -261,8 +261,8 @@ func (ccb *ChapterCreateBulk) Save(ctx context.Context) ([]*Chapter, error) {
 }
 
 // SaveX is like Save, but panics if an error occurs.
-func (ccb *ChapterCreateBulk) SaveX(ctx context.Context) []*Chapter {
-	v, err := ccb.Save(ctx)
+func (_c *ChapterCreateBulk) SaveX(ctx context.Context) []*Chapter {
+	v, err := _c.Save(ctx)
 	if err != nil {
 		panic(err)
 	}
@@ -270,14 +270,14 @@ func (ccb *ChapterCreateBulk) SaveX(ctx context.Context) []*Chapter {
 }
 
 // Exec executes the query.
-func (ccb *ChapterCreateBulk) Exec(ctx context.Context) error {
-	_, err := ccb.Save(ctx)
+func (_c *ChapterCreateBulk) Exec(ctx context.Context) error {
+	_, err := _c.Save(ctx)
 	return err
 }
 
 // ExecX is like Exec, but panics if an error occurs.
-func (ccb *ChapterCreateBulk) ExecX(ctx context.Context) {
-	if err := ccb.Exec(ctx); err != nil {
+func (_c *ChapterCreateBulk) ExecX(ctx context.Context) {
+	if err := _c.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

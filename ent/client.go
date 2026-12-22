@@ -9,14 +9,14 @@ import (
 	"log"
 	"reflect"
 
-	"github.com/browningluke/mangathr/v2/ent/migrate"
+	"github.com/browningluke/mangathr/v3/ent/migrate"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"github.com/browningluke/mangathr/v2/ent/chapter"
-	"github.com/browningluke/mangathr/v2/ent/manga"
+	"github.com/browningluke/mangathr/v3/ent/chapter"
+	"github.com/browningluke/mangathr/v3/ent/manga"
 )
 
 // Client is the client that holds all ent builders.
@@ -262,8 +262,8 @@ func (c *ChapterClient) Update() *ChapterUpdate {
 }
 
 // UpdateOne returns an update builder for the given entity.
-func (c *ChapterClient) UpdateOne(ch *Chapter) *ChapterUpdateOne {
-	mutation := newChapterMutation(c.config, OpUpdateOne, withChapter(ch))
+func (c *ChapterClient) UpdateOne(_m *Chapter) *ChapterUpdateOne {
+	mutation := newChapterMutation(c.config, OpUpdateOne, withChapter(_m))
 	return &ChapterUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
 }
 
@@ -280,8 +280,8 @@ func (c *ChapterClient) Delete() *ChapterDelete {
 }
 
 // DeleteOne returns a builder for deleting the given entity.
-func (c *ChapterClient) DeleteOne(ch *Chapter) *ChapterDeleteOne {
-	return c.DeleteOneID(ch.ID)
+func (c *ChapterClient) DeleteOne(_m *Chapter) *ChapterDeleteOne {
+	return c.DeleteOneID(_m.ID)
 }
 
 // DeleteOneID returns a builder for deleting the given entity by its id.
@@ -316,16 +316,16 @@ func (c *ChapterClient) GetX(ctx context.Context, id int) *Chapter {
 }
 
 // QueryManga queries the Manga edge of a Chapter.
-func (c *ChapterClient) QueryManga(ch *Chapter) *MangaQuery {
+func (c *ChapterClient) QueryManga(_m *Chapter) *MangaQuery {
 	query := (&MangaClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := ch.ID
+		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(chapter.Table, chapter.FieldID, id),
 			sqlgraph.To(manga.Table, manga.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, chapter.MangaTable, chapter.MangaColumn),
 		)
-		fromV = sqlgraph.Neighbors(ch.driver.Dialect(), step)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
 	}
 	return query
@@ -411,8 +411,8 @@ func (c *MangaClient) Update() *MangaUpdate {
 }
 
 // UpdateOne returns an update builder for the given entity.
-func (c *MangaClient) UpdateOne(m *Manga) *MangaUpdateOne {
-	mutation := newMangaMutation(c.config, OpUpdateOne, withManga(m))
+func (c *MangaClient) UpdateOne(_m *Manga) *MangaUpdateOne {
+	mutation := newMangaMutation(c.config, OpUpdateOne, withManga(_m))
 	return &MangaUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
 }
 
@@ -429,8 +429,8 @@ func (c *MangaClient) Delete() *MangaDelete {
 }
 
 // DeleteOne returns a builder for deleting the given entity.
-func (c *MangaClient) DeleteOne(m *Manga) *MangaDeleteOne {
-	return c.DeleteOneID(m.ID)
+func (c *MangaClient) DeleteOne(_m *Manga) *MangaDeleteOne {
+	return c.DeleteOneID(_m.ID)
 }
 
 // DeleteOneID returns a builder for deleting the given entity by its id.
@@ -465,16 +465,16 @@ func (c *MangaClient) GetX(ctx context.Context, id int) *Manga {
 }
 
 // QueryChapters queries the Chapters edge of a Manga.
-func (c *MangaClient) QueryChapters(m *Manga) *ChapterQuery {
+func (c *MangaClient) QueryChapters(_m *Manga) *ChapterQuery {
 	query := (&ChapterClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := m.ID
+		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(manga.Table, manga.FieldID, id),
 			sqlgraph.To(chapter.Table, chapter.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, manga.ChaptersTable, manga.ChaptersColumn),
 		)
-		fromV = sqlgraph.Neighbors(m.driver.Dialect(), step)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
 	}
 	return query
