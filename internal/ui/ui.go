@@ -11,6 +11,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/huh"
 	"github.com/schollz/progressbar/v3"
 	"golang.org/x/term"
@@ -40,9 +41,31 @@ func MultiSelect(title string, opts []string) ([]int, error) {
 		return nil, ErrNoTTY
 	}
 	var picked []int
-	err := huh.NewMultiSelect[int]().Title(title).Options(options(opts)...).
-		Filterable(true).Height(min(len(opts)+2, 20)).Value(&picked).Run()
+	ms := huh.NewMultiSelect[int]().Title(title).Options(options(opts)...).
+		Filterable(true).Height(min(len(opts)+2, 20)).Value(&picked)
+	err := huh.NewForm(huh.NewGroup(ms)).WithShowHelp(false).
+		WithProgramOptions(tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg {
+			i, _ := ms.Hovered()
+			return wrap(msg, i, len(opts))
+		})).Run()
 	return picked, err
+}
+
+// wrap turns up on the first option into end, and down on the last into home,
+// so the cursor rolls over. Option values are their indices.
+// ponytail: only rolls over unfiltered; a filtered list stops at its ends.
+func wrap(msg tea.Msg, i, n int) tea.Msg {
+	k, ok := msg.(tea.KeyMsg)
+	if !ok {
+		return msg
+	}
+	switch {
+	case i == 0 && k.Type == tea.KeyUp:
+		return tea.KeyMsg{Type: tea.KeyEnd}
+	case i == n-1 && k.Type == tea.KeyDown:
+		return tea.KeyMsg{Type: tea.KeyHome}
+	}
+	return msg
 }
 
 // Confirm asks a yes/no question. Without a TTY it fails rather than guessing.
