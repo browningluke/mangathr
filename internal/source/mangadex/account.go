@@ -43,6 +43,9 @@ func (m *MangaDex) Followed(ctx context.Context) ([]source.Manga, error) {
 		if err := json.Unmarshal(b, &res); err != nil {
 			return nil, err
 		}
+		if err := checkWindow(res.Total, "follows"); err != nil {
+			return nil, err
+		}
 		for _, d := range res.Data {
 			out = append(out, d.manga())
 		}

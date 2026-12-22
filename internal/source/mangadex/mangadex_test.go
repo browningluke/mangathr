@@ -159,3 +159,18 @@ func TestFollowed(t *testing.T) {
 		t.Errorf("unconfigured: %v", err)
 	}
 }
+
+func TestOffsetCap(t *testing.T) {
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		fmt.Fprint(w, `{"total":10001,"data":[]}`)
+	}))
+	defer srv.Close()
+	s, _ := New(nil)
+	m := s.(*MangaDex)
+	m.api = srv.URL
+	if _, err := m.Chapters(context.Background(), source.Manga{ID: "x"}); err == nil || !strings.Contains(err.Error(), "10000-item limit") || hits != 1 {
+		t.Fatalf("want a safe error after one request: %v (hits=%d)", err, hits)
+	}
+}

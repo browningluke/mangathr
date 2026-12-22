@@ -179,6 +179,9 @@ func (m *MangaDex) Chapters(ctx context.Context, mg source.Manga) ([]source.Chap
 		if err := m.http.JSON(ctx, m.api+"/manga/"+url.PathEscape(mg.ID)+"/feed?"+q.Encode(), &res); err != nil {
 			return nil, err
 		}
+		if err := checkWindow(res.Total, "chapters"); err != nil {
+			return nil, err
+		}
 		for _, d := range res.Data {
 			if d.Attributes.Pages > 0 { // 0 = unreadable (external or empty); would fail every update
 				out = append(out, chapter(d))
@@ -188,6 +191,18 @@ func (m *MangaDex) Chapters(ctx context.Context, mg source.Manga) ([]source.Chap
 			return out, nil
 		}
 	}
+}
+
+// The API rejects requests with offset+limit > 10,000.
+const maxWindow = 10_000
+
+// ponytail: fail rather than paginate around the cap; no real list is this long.
+// Upgrade path: split the query (e.g. by translatedLanguage[] or createdAtSince).
+func checkWindow(total int, what string) error {
+	if total > maxWindow {
+		return fmt.Errorf("mangadex: %d %s exceeds the API's %d-item limit", total, what, maxWindow)
+	}
+	return nil
 }
 
 func chapter(d feedChapter) source.Chapter {
