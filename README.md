@@ -82,6 +82,7 @@ mangathr track mangadex <id> --all --dir "Custom Folder" --group "Preferred Scan
 mangathr update
 mangathr update -j 4 --json > report.json
 mangathr update "berserk" --dry-run
+mangathr update --sync              # run sync first, then update (one cron job)
 
 # Manage
 mangathr list --source mangadex
@@ -167,7 +168,7 @@ sources:
       lists: []                 # MDList IDs or URLs; when set, sync these instead of your follows
 ```
 
-`mangathr sync` tracks every manga your account follows that isn't tracked yet. As with `track`, existing chapters are marked as seen. With `prune` (or `sync --prune`), manga you've unfollowed are untracked.
+`mangathr sync` tracks every manga your account follows that isn't tracked yet. As with `track`, existing chapters are marked as seen. With `prune` (or `sync --prune`), manga you've unfollowed are untracked. `update --sync` runs a sync before every update, so one scheduled command does both. If the sync fails, the update still runs, and the command exits 1. With `--json`, the output becomes `{"sync": [...], "update": [...]}`.
 
 To sync a hand-picked set instead of your whole follow list, make an MDList (e.g. one called "mangathr") and put its ID or URL in `lists`. Every manga in any of the lists is synced, and your follows are ignored. Public lists need no account; a private list needs the `account` credentials of its owner.
 
