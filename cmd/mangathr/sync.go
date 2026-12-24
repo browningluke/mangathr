@@ -18,8 +18,8 @@ func syncCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "sync",
 		Short: "Track the manga your source accounts follow",
-		Long: `Track every manga your configured accounts follow (e.g. MangaDex follows)
-that isn't tracked yet. Like track, existing chapters are marked as seen.
+		Long: `Track every manga your configured accounts follow (e.g. MangaDex follows,
+or the MDLists in sources.mangadex.account.lists) that isn't tracked yet. Like track, existing chapters are marked as seen.
 With --prune (or account.prune in config), manga no longer followed are untracked.`,
 		Args: cobra.NoArgs,
 		RunE: withApp(func(cmd *cobra.Command, _ []string, a *core.App) error {

@@ -163,10 +163,13 @@ sources:
       clientSecret: ""
       username: ""
       password: ""
-      prune: false              # also untrack manga you no longer follow
+      prune: false              # also untrack manga you no longer follow (or that left your lists)
+      lists: []                 # MDList IDs or URLs; when set, sync these instead of your follows
 ```
 
 `mangathr sync` tracks every manga your account follows that isn't tracked yet. As with `track`, existing chapters are marked as seen. With `prune` (or `sync --prune`), manga you've unfollowed are untracked.
+
+To sync a hand-picked set instead of your whole follow list, make an MDList (e.g. one called "mangathr") and put its ID or URL in `lists`. Every manga in any of the lists is synced, and your follows are ignored. Public lists need no account; a private list needs the `account` credentials of its owner.
 
 ### Cubari
 

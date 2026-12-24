@@ -63,6 +63,7 @@ sources:
       clientSecret: ""
       username: ""
       password: ""
+      lists: []                # MDList IDs/URLs: sync these instead of follows (public lists need no account)
       prune: false             # sync also untracks manga you no longer follow
   cubari:
     template: ""

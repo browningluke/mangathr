@@ -54,7 +54,8 @@ type Trackable interface {
 
 // Connection is optionally implemented by sources with account sync.
 type Connection interface {
-	// Followed lists manga the configured account follows. ErrNoAccount if unconfigured.
+	// Followed lists manga the configured account follows (or the source's configured
+	// lists). ErrNoAccount if neither is set.
 	Followed(ctx context.Context) ([]Manga, error)
 	// Prune reports whether unfollowed manga should be untracked by default.
 	Prune() bool

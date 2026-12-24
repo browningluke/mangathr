@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -172,5 +173,76 @@ func TestOffsetCap(t *testing.T) {
 	m.api = srv.URL
 	if _, err := m.Chapters(context.Background(), source.Manga{ID: "x"}); err == nil || !strings.Contains(err.Error(), "10000-item limit") || hits != 1 {
 		t.Fatalf("want a safe error after one request: %v (hits=%d)", err, hits)
+	}
+}
+
+func TestListed(t *testing.T) {
+	const pub, priv = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+	var mangaCalls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authed := r.Header.Get("Authorization") == "Bearer tok"
+		switch r.URL.Path {
+		case "/token":
+			fmt.Fprint(w, `{"access_token":"tok"}`)
+		case "/list/" + pub:
+			fmt.Fprint(w, `{"data":{"relationships":[{"id":"u","type":"user"},{"id":"a","type":"manga"},{"id":"b","type":"manga"}]}}`)
+		case "/list/" + priv:
+			if !authed { // MangaDex hides private lists
+				w.WriteHeader(404)
+				return
+			}
+			fmt.Fprint(w, `{"data":{"relationships":[{"id":"b","type":"manga"},{"id":"c","type":"manga"}]}}`)
+		case "/manga":
+			mangaCalls++
+			q := r.URL.Query()
+			if authed || !slices.Contains(q["contentRating[]"], "pornographic") {
+				t.Errorf("/manga: authed=%v ratings=%v", authed, q["contentRating[]"])
+			}
+			var data []string
+			for _, id := range q["ids[]"] {
+				data = append(data, fmt.Sprintf(`{"id":%q,"attributes":{"title":{"en":%q}}}`, id, strings.ToUpper(id)))
+			}
+			fmt.Fprintf(w, `{"data":[%s]}`, strings.Join(data, ","))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+
+	load := func(cfg string) *MangaDex {
+		var n yaml.Node
+		yaml.Unmarshal([]byte(cfg), &n)
+		s, err := New(&n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := s.(*MangaDex)
+		m.api, m.auth = srv.URL, srv.URL+"/token"
+		return m
+	}
+
+	// URLs are accepted; with an account, private lists resolve and duplicates collapse.
+	m := load(`account: {clientId: c, lists: ["https://mangadex.org/list/` + pub + `/mangathr", ` + priv + `]}`)
+	got, err := m.Followed(context.Background())
+	var titles []string
+	for _, g := range got {
+		titles = append(titles, g.Title)
+	}
+	if err != nil || strings.Join(titles, ",") != "A,B,C" || mangaCalls != 1 {
+		t.Fatalf("%v %v calls=%d", titles, err, mangaCalls)
+	}
+
+	// Without an account: public works, private gets a hint.
+	if got, err := load(`account: {lists: [` + pub + `]}`).Followed(context.Background()); err != nil || len(got) != 2 {
+		t.Fatalf("public: %v %v", got, err)
+	}
+	if _, err := load(`account: {lists: [` + priv + `]}`).Followed(context.Background()); err == nil || !strings.Contains(err.Error(), "private list") {
+		t.Fatalf("private without account: %v", err)
+	}
+
+	var n yaml.Node
+	yaml.Unmarshal([]byte(`account: {lists: [mangathr]}`), &n)
+	if _, err := New(&n); err == nil {
+		t.Fatal("non-UUID list accepted")
 	}
 }

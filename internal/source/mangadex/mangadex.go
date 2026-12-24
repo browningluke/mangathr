@@ -38,6 +38,8 @@ type Account struct {
 	Username     string `yaml:"username"`
 	Password     string `yaml:"password"`
 	Prune        bool   `yaml:"prune"`
+	// Lists (MDList IDs or URLs): when set, sync uses these lists instead of follows.
+	Lists []string `yaml:"lists"`
 }
 
 type MangaDex struct {
@@ -60,6 +62,11 @@ func New(n *yaml.Node) (source.Source, error) {
 	for _, r := range c.Ratings {
 		if !slices.Contains([]string{"safe", "suggestive", "erotica", "pornographic"}, r) {
 			return nil, fmt.Errorf("sources.mangadex.ratings: unknown rating %q", r)
+		}
+	}
+	for i, l := range c.Account.Lists {
+		if c.Account.Lists[i] = uuidRe.FindString(l); c.Account.Lists[i] == "" {
+			return nil, fmt.Errorf("sources.mangadex.account.lists: %q is not an MDList ID or URL", l)
 		}
 	}
 	atHome := httpx.New(0, 4)
