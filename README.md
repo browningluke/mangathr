@@ -97,7 +97,7 @@ Run `mangathr config init` to write a commented [example config](examples/config
 Values are resolved in this order, last wins:
 1. Defaults.
 2. The config file.
-3. `MANGATHR_*` environment variables. The path is uppercased with `_` between levels: `MANGATHR_DATABASE_POSTGRES_PASSWORD` sets `database.postgres.password`. There are two shortcuts: `MANGATHR_DATA` sets `download.path`, and `MANGATHR_CONFIG` picks the config file.
+3. `MANGATHR_*` environment variables. The path is uppercased with `_` between levels: `MANGATHR_DATABASE_POSTGRES_PASSWORD` sets `database.postgres.password`. There are two shortcuts: `MANGATHR_DATA` sets `download.path`, and `MANGATHR_CONFIG` picks the config file. Variables whose first part isn't a config section (`database`, `download`, `update`, `logLevel`, `sources`, `hooks`) are ignored, so Kubernetes service variables such as `MANGATHR_POSTGRESQL_PORT` don't break loading.
 4. `--set key=value` flags. Lists are written as `--set sources.mangadex.languages=[en,fr]`.
 
 ```yaml

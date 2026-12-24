@@ -49,12 +49,21 @@ sources:
 		"MANGATHR_DATABASE_POSTGRES_SSLMODE=require", // key absent from file: canonicalised on decode
 		"MANGATHR_DATA=/tmp/data",
 		"MANGATHR_CONFIG=ignored",
+		// Kubernetes service links for a "mangathr-postgresql" / "mangathr" Service: not config.
+		"MANGATHR_POSTGRESQL_PORT=tcp://10.0.0.1:5432",
+		"MANGATHR_POSTGRESQL_PORT_5432_TCP_PORT=5432",
+		"MANGATHR_SERVICE_HOST=10.0.0.2",
+		"MANGATHR_PORT=tcp://10.0.0.2:80",
+		"MANGATHR_LOGLEVEL=debug",
 		"HOME=/x",
 	}
 	sets := []string{"download.pages=4", "sources.mangadex.languages=[en, fr]"}
 	c, err := Load(p, sets, env)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if c.LogLevel != "debug" {
+		t.Fatalf("logLevel from env: %q", c.LogLevel)
 	}
 	if c.Database.Postgres.DBName != "fromenv" || c.Database.Postgres.SSLMode != "require" {
 		t.Fatalf("env not applied: %+v", c.Database.Postgres)

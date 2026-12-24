@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -130,6 +131,16 @@ func Default() Config {
 	return c
 }
 
+// sections are Config's top-level keys, lowercased: the only env vars Load applies.
+var sections = func() []string {
+	t := reflect.TypeFor[Config]()
+	out := make([]string, t.NumField())
+	for i := range out {
+		out[i] = strings.ToLower(t.Field(i).Tag.Get("yaml"))
+	}
+	return out
+}()
+
 // Load reads path (missing file = defaults), applies env (MANGATHR_* entries of
 // environ) and then sets ("a.b=c"), decodes onto Default() and validates.
 func Load(path string, sets, environ []string) (*Config, error) {
@@ -148,6 +159,11 @@ func Load(path string, sets, environ []string) (*Config, error) {
 			k = "download.path"
 		default:
 			k = strings.ToLower(strings.ReplaceAll(rest, "_", "."))
+			// Not ours: e.g. Kubernetes service links for a "mangathr-postgresql"
+			// Service (MANGATHR_POSTGRESQL_PORT=tcp://…).
+			if !slices.Contains(sections, strings.SplitN(k, ".", 2)[0]) {
+				continue
+			}
 		}
 		if err := Set(root, k, v); err != nil {
 			return nil, fmt.Errorf("env %s: %w", kv[:strings.IndexByte(kv, '=')], err)
