@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,7 +34,7 @@ func TestUpdateConverts(t *testing.T) {
 	if r.Failed() || r.Results[0].Size == nil || r.Results[0].Size.Converted != 2 || r.Results[0].Size.Before != 16 || r.Results[0].Size.After != 8 {
 		t.Fatalf("%+v %+v", r, r.Results[0].Size)
 	}
-	if names := zipNames(t, filepath.Join(dir, "dl", "Conv", "001 - Chapter 1 [A].cbz")); !slices.Contains(names, "1.jxl") {
+	if names := zipNames(t, filepath.Join(dir, "dl", "Conv", "001 - Chapter 1 [A] (jxl).cbz")); !slices.Contains(names, "1.jxl") {
 		t.Fatalf("pages not converted: %v", names)
 	}
 }
@@ -42,7 +43,7 @@ func writeCBZ(t *testing.T, path string, files map[string]string) {
 	t.Helper()
 	var buf bytes.Buffer
 	z := zip.NewWriter(&buf)
-	for _, n := range []string{"ComicInfo.xml", "01.jpg", "02.jpg", "03.jxl"} {
+	for _, n := range slices.Sorted(maps.Keys(files)) {
 		w, _ := z.Create(n)
 		io.WriteString(w, files[n])
 	}
@@ -79,7 +80,7 @@ func TestConvertBacklog(t *testing.T) {
 	// A failing encoder leaves everything byte-identical.
 	bad, _ := newApp(t, "  []", encoder(`exit 1`)...)
 	orig, _ := os.ReadFile(cbz)
-	rs, err := bad.Convert(ctx, io.Discard, []string{root}, false)
+	rs, err := bad.Convert(ctx, io.Discard, []string{root}, false, false)
 	if err != nil || len(rs) != 2 || rs[0].Err == "" || rs[1].Err == "" {
 		t.Fatalf("%+v %v", rs, err)
 	}
@@ -91,7 +92,7 @@ func TestConvertBacklog(t *testing.T) {
 	}
 
 	a, _ := newApp(t, "  []", encoder(halve)...)
-	rs, err = a.Convert(ctx, io.Discard, []string{root}, false)
+	rs, err = a.Convert(ctx, io.Discard, []string{root}, false, false)
 	if err != nil || len(rs) != 2 || rs[0].Err != "" || rs[0].Size.Converted != 2 || rs[0].Size.Pages != 3 {
 		t.Fatalf("%+v %v", rs, err)
 	}
@@ -102,8 +103,66 @@ func TestConvertBacklog(t *testing.T) {
 		t.Fatal("dir chapter not converted:", err)
 	}
 	// Re-running finds nothing left to do.
-	rs, _ = a.Convert(ctx, io.Discard, []string{root}, false)
+	rs, _ = a.Convert(ctx, io.Discard, []string{root}, false, false)
 	if !rs[0].Skipped || !rs[1].Skipped {
 		t.Fatalf("re-run should skip: %+v", rs)
+	}
+}
+
+func TestConvertRename(t *testing.T) {
+	ctx := context.Background()
+	ls := func(dir string) []string {
+		var names []string
+		ents, _ := os.ReadDir(dir)
+		for _, e := range ents {
+			names = append(names, e.Name())
+		}
+		return names
+	}
+	run := func(a *App, root string) {
+		t.Helper()
+		rs, err := a.Convert(ctx, io.Discard, []string{root}, false, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rs {
+			if r.Err != "" {
+				t.Fatal(r.Path, r.Err)
+			}
+		}
+	}
+
+	// Without a {converted} block there's nothing to append.
+	plain, _ := newApp(t, "  []", append(encoder(halve), "download.template={num}")...)
+	if _, err := plain.Convert(ctx, io.Discard, []string{t.TempDir()}, false, true); err == nil {
+		t.Fatal("want error for a template without {converted}")
+	}
+
+	// Pages shrink: a v2 chapter (JPEG only) is converted and renamed, with its external metadata.
+	root := t.TempDir()
+	writeCBZ(t, filepath.Join(root, "001 - v2.cbz"), map[string]string{"01.jpg": "jpegjpeg"})
+	os.WriteFile(filepath.Join(root, "001 - v2.ComicInfo.xml"), []byte("<ComicInfo/>"), 0o644)
+	a, _ := newApp(t, "  []", encoder(halve)...)
+	run(a, root)
+	if got, want := ls(root), []string{"001 - v2 (jxl).ComicInfo.xml", "001 - v2 (jxl).cbz"}; !slices.Equal(got, want) {
+		t.Fatalf("got %q want %q", got, want)
+	}
+
+	// Pages grow (keep: smaller keeps every original): only chapters that already hold a .jxl page are tagged.
+	root = t.TempDir()
+	writeCBZ(t, filepath.Join(root, "001 - never shrinks.cbz"), map[string]string{"01.jpg": "jpegjpeg"})
+	writeCBZ(t, filepath.Join(root, "002 - script (jxl).cbz"), map[string]string{"01.jxl": "x"})
+	writeCBZ(t, filepath.Join(root, "003 - v3 full.cbz"), map[string]string{"01.jxl": "x"})
+	writeCBZ(t, filepath.Join(root, "004 - v3 partial.cbz"), map[string]string{"01.jxl": "x", "02.jpg": "jpegjpeg"})
+	grow, _ := newApp(t, "  []", append(encoder(`cat "$0" "$0" > "$1"`), "download.convert.keep=smaller")...)
+	run(grow, root)
+	want := []string{
+		"001 - never shrinks.cbz",    // no JPEG XL page: untagged
+		"002 - script (jxl).cbz",     // already tagged: not doubled
+		"003 - v3 full (jxl).cbz",    // converted earlier, untagged: tagged now
+		"004 - v3 partial (jxl).cbz", // some pages JPEG XL: tagged
+	}
+	if got := ls(root); !slices.Equal(got, want) {
+		t.Fatalf("got %q\nwant %q", got, want)
 	}
 }

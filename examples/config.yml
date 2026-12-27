@@ -24,8 +24,9 @@ download:
   updatePath: ""               # `update` writes here (empty = path)
   format: cbz                  # cbz | dir
   # Filename template: {var} or {var:prefix<.>suffix}; a block vanishes when var is empty.
-  # Vars: source, manga, num ({num:3} zero-pads), lang, title, groups.
-  template: "{num:3} - Chapter {num}{title: - <.>}{groups: [<.>]}"
+  # Vars: source, manga, num ({num:3} zero-pads), lang, title, groups,
+  # converted (converted pages' ext, e.g. jxl; empty unless a page was converted).
+  template: "{num:3} - Chapter {num}{title: - <.>}{groups: [<.>]}{converted: (<.>)}"
   pages: 2                     # pages fetched in parallel per chapter
   retries: 5
   pageDelay: 50ms

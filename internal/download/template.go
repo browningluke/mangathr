@@ -13,17 +13,34 @@ var blockRe = regexp.MustCompile(`\{(\w+)(?::([^}]*))?\}`)
 
 // Name renders a filename template. Blocks are {var} or {var:prefix<.>suffix};
 // the block disappears when var is empty. {num:N} zero-pads the integer part.
-// Vars: source, manga, num, lang, title, groups.
-func Name(tmpl, src, manga string, c source.Chapter) string {
-	vars := map[string]string{
-		"source": src,
-		"manga":  manga,
-		"num":    c.Num,
-		"lang":   c.Lang,
-		"title":  c.Title,
-		"groups": strings.Join(c.Groups, ", "),
+// Vars: source, manga, num, lang, title, groups, and converted: the converted
+// pages' extension without the dot ("jxl"), empty unless at least one page was converted.
+func Name(tmpl, src, manga string, c source.Chapter, converted string) string {
+	return Clean(render(tmpl, map[string]string{
+		"source":    src,
+		"manga":     manga,
+		"num":       c.Num,
+		"lang":      c.Lang,
+		"title":     c.Title,
+		"groups":    strings.Join(c.Groups, ", "),
+		"converted": converted,
+	}))
+}
+
+// ConvertedBlock renders only tmpl's {converted…} blocks, e.g. " (jxl)" for
+// "…{converted: (<.>)}"; empty when tmpl has none. Used by convert --rename.
+func ConvertedBlock(tmpl, converted string) string {
+	var out string
+	for _, b := range blockRe.FindAllString(tmpl, -1) {
+		if blockRe.FindStringSubmatch(b)[1] == "converted" {
+			out += render(b, map[string]string{"converted": converted})
+		}
 	}
-	out := blockRe.ReplaceAllStringFunc(tmpl, func(block string) string {
+	return out
+}
+
+func render(tmpl string, vars map[string]string) string {
+	return blockRe.ReplaceAllStringFunc(tmpl, func(block string) string {
 		m := blockRe.FindStringSubmatch(block)
 		v, known := vars[m[1]]
 		switch {
@@ -39,7 +56,6 @@ func Name(tmpl, src, manga string, c source.Chapter) string {
 		}
 		return strings.ReplaceAll(m[2], "<.>", v)
 	})
-	return Clean(out)
 }
 
 // pad zero-pads the integer part of a chapter number: pad("2.5", 3) = "002.5".

@@ -84,6 +84,15 @@ func (c *Converter) Check() error {
 	return nil
 }
 
+// Tag is the value of the {converted} filename variable for a chapter with
+// converted pages: the target extension without the dot ("jxl"). "" when c is nil.
+func (c *Converter) Tag() string {
+	if c == nil {
+		return ""
+	}
+	return strings.TrimPrefix(c.cfg.Ext, ".")
+}
+
 // Wants reports whether a page named name would be run through the encoder.
 func (c *Converter) Wants(name string) bool {
 	if c == nil {

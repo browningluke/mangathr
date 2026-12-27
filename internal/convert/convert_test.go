@@ -153,3 +153,18 @@ func TestCheckAndSummary(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// The {converted} filename tag follows the output format, not the encoder.
+func TestTag(t *testing.T) {
+	var none *Converter
+	if none.Tag() != "" {
+		t.Error("conversion off should give no tag")
+	}
+	for ext, want := range map[string]string{".jxl": "jxl", ".avif": "avif", ".webp": "webp"} {
+		cfg := config.Default().Download.Convert
+		cfg.Command, cfg.Ext = "enc", ext
+		if got := New(cfg).Tag(); got != want {
+			t.Errorf("ext %s: tag %q, want %q", ext, got, want)
+		}
+	}
+}

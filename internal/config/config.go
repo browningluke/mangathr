@@ -79,7 +79,7 @@ type Update struct {
 	Concurrency int `yaml:"concurrency"`
 }
 
-const DefaultTemplate = "{num:3} - Chapter {num}{title: - <.>}{groups: [<.>]}"
+const DefaultTemplate = "{num:3} - Chapter {num}{title: - <.>}{groups: [<.>]}{converted: (<.>)}"
 
 // Dir is mangathr's config directory: $XDG_CONFIG_HOME/mangathr, else ~/.config/mangathr.
 func Dir() string {

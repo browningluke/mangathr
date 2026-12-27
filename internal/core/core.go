@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -156,7 +155,7 @@ func (a *App) Download(ctx context.Context, w io.Writer, s Src, series, dir stri
 			continue
 		}
 		job := download.Job{Dir: dir, Template: a.template(s), Source: s.Display, Series: series, Chapter: c}
-		if names[a.DL.Path(job)] || (o.Unseen && exists(a.DL.Path(job))) { // same name, different chapter: keep both
+		if names[a.DL.Path(job)] || (o.Unseen && a.DL.Existing(job) != "") { // same name, different chapter: keep both
 			job.Suffix = " [" + strings.SplitN(c.ID, "-", 2)[0] + "]"
 		}
 		names[a.DL.Path(job)] = true
@@ -216,11 +215,6 @@ func (a *App) chapter(ctx context.Context, w io.Writer, s Src, job download.Job,
 		fmt.Fprintf(w, "  ✗ %s: %v\n", label, err)
 	}
 	return r
-}
-
-func exists(p string) bool {
-	_, err := os.Stat(p)
-	return err == nil
 }
 
 func kept(s convert.Stats) string {

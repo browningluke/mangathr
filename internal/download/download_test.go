@@ -27,8 +27,16 @@ func TestName(t *testing.T) {
 		"{num} {unknown} {groups:[<.>]}":     "2.5 {unknown} [G1, G2]",
 		"Ch {num:2}{title: - <.>}...":        "Ch 02.5 - AB",
 	} {
-		if got := Name(tmpl, "Mangadex", "Series", c); got != want {
+		if got := Name(tmpl, "Mangadex", "Series", c, ""); got != want {
 			t.Errorf("%q: got %q want %q", tmpl, got, want)
+		}
+	}
+	if got := Name(config.DefaultTemplate, "Mangadex", "Series", c, "jxl"); got != "002.5 - Chapter 2.5 - AB [G1, G2] (jxl)" {
+		t.Errorf("converted: %q", got)
+	}
+	for tmpl, want := range map[string]string{config.DefaultTemplate: " (jxl)", "{num}{converted:-<.>}": "-jxl", "{num}": ""} {
+		if got := ConvertedBlock(tmpl, "jxl"); got != want {
+			t.Errorf("ConvertedBlock(%q) = %q, want %q", tmpl, got, want)
 		}
 	}
 	long := strings.Repeat("é", 150) // 300 bytes
@@ -140,8 +148,37 @@ func TestConvertPages(t *testing.T) {
 	}
 	z, _ := zip.OpenReader(path)
 	defer z.Close()
-	if z.File[1].Name != "01.jxl" || z.File[1].UncompressedSize64 != 6 {
-		t.Fatalf("first page: %s (%d bytes)", z.File[1].Name, z.File[1].UncompressedSize64)
+	// Pages are added as they finish, so look the first one up by name.
+	i := slices.IndexFunc(z.File, func(f *zip.File) bool { return f.Name == "01.jxl" })
+	if i < 0 || z.File[i].UncompressedSize64 != 6 {
+		t.Fatalf("first page missing or wrong size: %d", i)
+	}
+}
+
+// The {converted} block is filled only when at least one page ended up converted.
+func TestConvertedName(t *testing.T) {
+	for _, c := range []struct {
+		name, script, keep, onError, want string
+	}{
+		{"converted", `head -c 6 "$0" > "$1"`, "always", "fail", "001 (jxl).cbz"},
+		{"all larger, keep smaller", `cat "$0" "$0" > "$1"`, "smaller", "fail", "001.cbz"},
+		{"all failed, keep original", `exit 3`, "always", "keep_original", "001.cbz"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d, pages, j := setup(t, nil)
+			j.Template = "{num:3}{converted: (<.>)}"
+			cfg := config.Default().Download.Convert
+			cfg.Command, cfg.Args, cfg.Keep, cfg.OnError = "sh", []string{"-c", c.script, "{in}", "{out}"}, c.keep, c.onError
+			d.conv = convert.New(cfg)
+			path, _, err := d.Chapter(context.Background(), pages, j, nil)
+			if err != nil || filepath.Base(path) != c.want {
+				t.Fatalf("got %q %v, want %q", filepath.Base(path), err, c.want)
+			}
+			// Found again under whichever name it got: no duplicate download.
+			if again, _, err := d.Chapter(context.Background(), pages, j, nil); !errors.Is(err, ErrExists) || again != path {
+				t.Fatalf("re-download: %q %v", again, err)
+			}
+		})
 	}
 }
 

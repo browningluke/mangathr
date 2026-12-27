@@ -52,26 +52,38 @@ type Job struct {
 	Suffix   string // appended to the name to disambiguate chapters that render identically
 }
 
-func (j Job) name() string {
-	return Name(j.Template, j.Source, j.Series, j.Chapter) + unsafeRe.ReplaceAllString(j.Suffix, "")
+func (j Job) name(converted string) string {
+	return Name(j.Template, j.Source, j.Series, j.Chapter, converted) + unsafeRe.ReplaceAllString(j.Suffix, "")
 }
 
-// Path returns where the job's chapter is written.
-func (d *Downloader) Path(j Job) string {
-	p := filepath.Join(j.Dir, j.name())
+// Path returns where the job's chapter is written if no page gets converted.
+func (d *Downloader) Path(j Job) string { return d.path(j, "") }
+
+func (d *Downloader) path(j Job, converted string) string {
+	p := filepath.Join(j.Dir, j.name(converted))
 	if d.cfg.Format == "cbz" {
 		p += ".cbz"
 	}
 	return p
 }
 
+// Existing returns where j's chapter already is on disk, under its plain or its
+// converted name ({converted} in the template), or "".
+func (d *Downloader) Existing(j Job) string {
+	for _, p := range []string{d.path(j, ""), d.path(j, d.conv.Tag())} {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
 // Chapter fetches pages and writes j's chapter, returning its path and page
 // size stats. progress (may be nil) is called once per finished page.
 func (d *Downloader) Chapter(ctx context.Context, pages []source.Page, j Job, progress func()) (string, convert.Stats, error) {
 	var st convert.Stats
-	final := d.Path(j)
-	if _, err := os.Stat(final); err == nil {
-		return final, st, ErrExists
+	if p := d.Existing(j); p != "" {
+		return p, st, ErrExists
 	}
 	if len(pages) == 0 {
 		return "", st, errors.New("chapter has no pages")
@@ -80,7 +92,7 @@ func (d *Downloader) Chapter(ctx context.Context, pages []source.Page, j Job, pr
 		return "", st, err
 	}
 
-	part := final + ".part"
+	part := d.Path(j) + ".part"
 	w, err := OpenWriter(part, d.cfg.Format)
 	if err != nil {
 		return "", st, err
@@ -89,6 +101,11 @@ func (d *Downloader) Chapter(ctx context.Context, pages []source.Page, j Job, pr
 	if cerr := w.Close(); err == nil {
 		err = cerr
 	}
+	tag := "" // the name can only be chosen once we know whether any page was converted
+	if st.Converted > 0 {
+		tag = d.conv.Tag()
+	}
+	final := d.path(j, tag)
 	if err == nil {
 		err = os.Rename(part, final)
 	}
@@ -102,7 +119,7 @@ func (d *Downloader) Chapter(ctx context.Context, pages []source.Page, j Job, pr
 	if d.agent != nil && d.cfg.Metadata.Location != "internal" {
 		b, err := d.render(j, len(pages))
 		if err == nil {
-			err = os.WriteFile(filepath.Join(j.Dir, j.name()+d.agent.Ext), b, 0o644)
+			err = os.WriteFile(filepath.Join(j.Dir, j.name(tag)+d.agent.Ext), b, 0o644)
 		}
 		if err != nil {
 			return final, st, fmt.Errorf("external metadata: %w", err)

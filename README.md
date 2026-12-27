@@ -107,7 +107,7 @@ download:
   path: ./mangathr                      # where `download` writes
   updatePath: ""                        # where `update` writes (empty = path)
   format: cbz                           # cbz | dir
-  template: "{num:3} - Chapter {num}{title: - <.>}{groups: [<.>]}"
+  template: "{num:3} - Chapter {num}{title: - <.>}{groups: [<.>]}{converted: (<.>)}"
   pages: 2                              # pages fetched in parallel per chapter
   retries: 5
   pageDelay: 50ms
@@ -132,9 +132,11 @@ A template is text containing `{var}` or `{var:prefix<.>suffix}` blocks. `<.>` i
 | `lang` | `fr` |
 | `title` | `This is an example chapter` |
 | `groups` | `Group 1, Group 2` |
+| `converted` | `jxl`: the converted pages' extension (`download.convert.ext`), set only when at least one page of the chapter was converted |
 
 ```
-"{num:3} - Chapter {num}{title: - <.>}{groups: [<.>]}"  →  002.5 - Chapter 2.5 - This is an example chapter [Group 1, Group 2].cbz
+"{num:3} - Chapter {num}{title: - <.>}{groups: [<.>]}{converted: (<.>)}"  →  002.5 - Chapter 2.5 - This is an example chapter [Group 1, Group 2].cbz
+                                                                            or  … [Group 1, Group 2] (jxl).cbz with conversion
 ```
 
 If two different chapters would get the same name, the later one gets a short ID suffix (`… [1f919700].cbz`) rather than being skipped.
@@ -330,12 +332,16 @@ download:
 - **CPU:** `workers` caps how many encoders run at once across the whole process, including `update -j`. `threads` is passed through `{threads}` to tools that support it.
 - **Stats:** `download`, `update` and `convert` print the savings per chapter and for the whole run, e.g. `96.3 MB → 61.0 MB (-37%), saved 35.3 MB`. These are also included in `--json` output (`size`) and in hooks (`.Chapter.SizeBefore` / `.SizeAfter`, `{{ bytes … }}`).
 - **Readers:** check that your reader supports the format before converting a library.
+- **File names:** the default template ends in `{converted: (<.>)}`, so a chapter with at least one converted page is named `… (jxl).cbz` (`(avif)`, `(webp)`: it follows `ext`). A chapter where every page failed or came out larger keeps the plain name. A chapter already on disk under either name counts as downloaded.
 
 **Existing chapters:** `mangathr convert <path>...` applies the same settings to cbz files and chapter directories already on disk. You can pass a folder, which is searched. Each chapter is rebuilt beside the original and only swapped in once every page succeeded. `ComicInfo.xml` and other non-image files are copied as they are. Pages already converted are skipped, so re-running is safe. Use `--dry-run` to see what would change.
+
+By default chapters keep their names. With `--rename`, every chapter that ends up with at least one page in the target format (converted now or earlier) gets the template's `{converted}` block appended, e.g. `… [Group].cbz` → `… [Group] (jxl).cbz`, along with its external metadata file. Names that already end with it aren't changed, and an existing file is never overwritten.
 
 ```sh
 mangathr convert ~/manga --dry-run
 mangathr convert ~/manga/Berserk --set download.convert.workers=4
+mangathr convert ~/staging --rename
 ```
 
 **Docker:** use the `:jxl` image, which includes `cjxl` and `djxl` (see [Installation](#installation)). Conversion still stays off until you set `download.convert.command: cjxl`. For other encoders, build on top of it: `FROM browningluke/mangathr:jxl` + `RUN apk add --no-cache libavif-apps libwebp-tools`.

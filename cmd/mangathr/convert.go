@@ -10,17 +10,20 @@ import (
 )
 
 func convertCmd() *cobra.Command {
-	var dryRun bool
+	var dryRun, rename bool
 	cmd := &cobra.Command{
 		Use:   "convert <path>...",
 		Short: "Re-encode pages of chapters already downloaded (download.convert)",
 		Long: `Run the pages of existing chapters through download.convert's encoder.
 Paths can be cbz files, chapter directories, or folders to search for them.
 Each chapter is rebuilt beside the original and only replaces it on success;
-pages already in the target format are left alone, so re-running is safe.`,
+pages already in the target format are left alone, so re-running is safe.
+By default a chapter keeps its name. With --rename, a chapter that had pages
+converted gets download.template's {converted} block appended to its name
+(e.g. "… [Group].cbz" → "… [Group] (jxl).cbz"), matching what downloads are named.`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: withApp(func(cmd *cobra.Command, args []string, a *core.App) error {
-			rs, err := a.Convert(cmd.Context(), a.Out, args, dryRun)
+			rs, err := a.Convert(cmd.Context(), a.Out, args, dryRun, rename)
 			if err != nil {
 				return err
 			}
@@ -51,6 +54,7 @@ pages already in the target format are left alone, so re-running is safe.`,
 		}),
 	}
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "show what would be converted")
+	cmd.Flags().BoolVar(&rename, "rename", false, "append the {converted} template block to converted chapters' names")
 	jsonFlag(cmd)
 	return cmd
 }

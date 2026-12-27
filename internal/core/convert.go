@@ -16,11 +16,13 @@ import (
 
 	"github.com/browningluke/mangathr/v3/internal/convert"
 	"github.com/browningluke/mangathr/v3/internal/download"
+	"github.com/browningluke/mangathr/v3/internal/metadata"
 )
 
 // ConvertResult is the outcome of converting one chapter already on disk.
 type ConvertResult struct {
 	Path    string        `json:"path"`
+	Renamed string        `json:"renamed,omitempty"` // new path, with --rename
 	Size    convert.Stats `json:"size"`
 	Skipped bool          `json:"skipped,omitempty"` // nothing to convert
 	Err     string        `json:"error,omitempty"`
@@ -33,10 +35,20 @@ func isImage(name string) bool { return imageExts[strings.ToLower(filepath.Ext(n
 
 // Convert re-encodes the pages of chapters already on disk (cbz files and
 // chapter directories, found by walking paths) with download.convert. Each
-// chapter is rebuilt beside the original and swapped in only on success.
-func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, dryRun bool) ([]ConvertResult, error) {
+// chapter is rebuilt beside the original and swapped in only on success. With
+// rename, every chapter that ends up with at least one page in the target format
+// (converted now or earlier) gets download.template's {converted} block appended
+// to its name (e.g. " (jxl)"), unless it already ends with it.
+func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, dryRun, rename bool) ([]ConvertResult, error) {
 	if a.Conv == nil {
 		return nil, errors.New("download.convert.command is not set; see the Conversion section of the README")
+	}
+	var tag string
+	if rename {
+		if tag = download.ConvertedBlock(a.Cfg.Download.Template, a.Conv.Tag()); tag == "" {
+			return nil, errors.New("--rename appends download.template's {converted} block, but the template has none " +
+				`(e.g. add {converted: (<.>)})`)
+		}
 	}
 	if err := a.Conv.Check(); err != nil {
 		return nil, err
@@ -78,7 +90,11 @@ func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, dryRun b
 		}
 		r := ConvertResult{Path: p}
 		var err error
-		r.Size, r.Skipped, err = a.convertChapter(ctx, p, dryRun)
+		var hasTarget bool
+		r.Size, r.Skipped, hasTarget, err = a.convertChapter(ctx, p, dryRun)
+		if err == nil && tag != "" && hasTarget {
+			r.Renamed, err = a.renameConverted(p, tag, dryRun)
+		}
 		switch {
 		case err != nil:
 			r.Err = err.Error()
@@ -90,9 +106,47 @@ func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, dryRun b
 		default:
 			fmt.Fprintf(w, "  ✓ %s  %s%s\n", p, r.Size.Summary(), kept(r.Size))
 		}
+		if r.Renamed != "" && err == nil {
+			fmt.Fprintf(w, "    → %s\n", filepath.Base(r.Renamed))
+		}
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+// renameConverted appends tag to the chapter's name (before .cbz), and to the
+// name of its external metadata file if there is one. Returns the new path, or
+// "" when the name already ends with tag. Never overwrites.
+func (a *App) renameConverted(path, tag string, dryRun bool) (string, error) {
+	dir, base := filepath.Split(path)
+	ext := ""
+	if strings.EqualFold(filepath.Ext(base), ".cbz") {
+		ext = filepath.Ext(base)
+	}
+	stem := strings.TrimSuffix(base, ext)
+	if strings.HasSuffix(stem, tag) {
+		return "", nil
+	}
+	newStem := download.Clean(stem + tag)
+	to := filepath.Join(dir, newStem+ext)
+	if _, err := os.Lstat(to); err == nil {
+		return "", fmt.Errorf("rename: %s already exists", filepath.Base(to))
+	}
+	if dryRun {
+		return to, nil
+	}
+	if err := os.Rename(path, to); err != nil {
+		return "", err
+	}
+	if ag, _ := metadata.Get(a.Cfg.Download.Metadata.Agent); ag != nil {
+		side := filepath.Join(dir, stem+ag.Ext)
+		if _, err := os.Stat(side); err == nil {
+			if err := os.Rename(side, filepath.Join(dir, newStem+ag.Ext)); err != nil {
+				return to, fmt.Errorf("renamed chapter, but not its metadata file: %w", err)
+			}
+		}
+	}
+	return to, nil
 }
 
 func skip(d fs.DirEntry) error {
@@ -118,16 +172,19 @@ type entry struct {
 }
 
 // convertChapter rebuilds one chapter. With dryRun, Size.Converted/Before
-// count the pages that would be converted.
-func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (convert.Stats, bool, error) {
-	var st convert.Stats
+// count the pages that would be converted. hasTarget reports whether the chapter
+// has (or, on dry run, would likely have) a page in the target format afterwards.
+func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (st convert.Stats, skipped, hasTarget bool, err error) {
 	isDir := !strings.EqualFold(filepath.Ext(path), ".cbz")
 	entries, err := readChapter(path, isDir)
 	if err != nil {
-		return st, false, err
+		return st, false, false, err
 	}
-	want := 0
+	want, have := 0, 0
 	for _, e := range entries {
+		if strings.EqualFold(strings.TrimPrefix(filepath.Ext(e.name), "."), a.Conv.Tag()) {
+			have++ // converted earlier
+		}
 		if a.Conv.Wants(e.name) && isImage(e.name) {
 			want++
 			if dryRun {
@@ -137,10 +194,10 @@ func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (con
 		}
 	}
 	if want == 0 {
-		return st, true, nil
+		return st, true, have > 0, nil
 	}
 	if dryRun {
-		return st, false, nil
+		return st, false, true, nil // ponytail: assumes some page will shrink; the real run decides
 	}
 
 	format := "cbz"
@@ -150,7 +207,7 @@ func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (con
 	part := path + ".part"
 	wr, err := download.OpenWriter(part, format)
 	if err != nil {
-		return st, false, err
+		return st, false, false, err
 	}
 	var mu sync.Mutex
 	g, gctx := errgroup.WithContext(ctx)
@@ -159,7 +216,7 @@ func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (con
 		if !isImage(e.name) { // ComicInfo.xml, metadata.json…: copy as-is
 			if err := wr.Add(e.name, e.b); err != nil {
 				g.Wait()
-				return st, false, errors.Join(err, wr.Close(), os.RemoveAll(part))
+				return st, false, false, errors.Join(err, wr.Close(), os.RemoveAll(part))
 			}
 			continue
 		}
@@ -181,7 +238,7 @@ func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (con
 	if err != nil {
 		os.RemoveAll(part)
 	}
-	return st, false, err
+	return st, false, have > 0 || st.Converted > 0, err
 }
 
 func readChapter(path string, isDir bool) ([]entry, error) {
