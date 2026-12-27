@@ -18,9 +18,10 @@ func convertCmd() *cobra.Command {
 Paths can be cbz files, chapter directories, or folders to search for them.
 Each chapter is rebuilt beside the original and only replaces it on success;
 pages already in the target format are left alone, so re-running is safe.
-By default a chapter keeps its name. With --rename, a chapter that had pages
-converted gets download.template's {converted} block appended to its name
-(e.g. "… [Group].cbz" → "… [Group] (jxl).cbz"), matching what downloads are named.`,
+By default a chapter keeps its name. With --rename, every chapter that ends up
+with at least one page in the target format (converted now or earlier) gets
+download.template's {converted} block appended to its name, unless it already
+ends with it (e.g. "… [Group].cbz" → "… [Group] (jxl).cbz").`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: withApp(func(cmd *cobra.Command, args []string, a *core.App) error {
 			rs, err := a.Convert(cmd.Context(), a.Out, args, dryRun, rename)
@@ -54,7 +55,7 @@ converted gets download.template's {converted} block appended to its name
 		}),
 	}
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "show what would be converted")
-	cmd.Flags().BoolVar(&rename, "rename", false, "append the {converted} template block to converted chapters' names")
+	cmd.Flags().BoolVar(&rename, "rename", false, "tag chapters holding target-format pages with the {converted} template block")
 	jsonFlag(cmd)
 	return cmd
 }
