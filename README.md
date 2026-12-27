@@ -338,6 +338,8 @@ download:
 
 By default chapters keep their names. With `--rename`, every chapter that ends up with at least one page in the target format (converted now or earlier) gets the template's `{converted}` block appended, e.g. `… [Group].cbz` → `… [Group] (jxl).cbz`, along with its external metadata file. Names that already end with it aren't changed, and an existing file is never overwritten.
 
+The paths you give are always resolved, even if they are symlinks. Symlinks found while searching them are skipped, unless you pass `--follow-symlinks` (`-L`). Then symlinked folders are searched (each once, so loops are safe), and a symlinked cbz is converted at its real location rather than replacing the link.
+
 ```sh
 mangathr convert ~/manga --dry-run
 mangathr convert ~/manga/Berserk --set download.convert.workers=4

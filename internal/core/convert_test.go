@@ -80,7 +80,7 @@ func TestConvertBacklog(t *testing.T) {
 	// A failing encoder leaves everything byte-identical.
 	bad, _ := newApp(t, "  []", encoder(`exit 1`)...)
 	orig, _ := os.ReadFile(cbz)
-	rs, err := bad.Convert(ctx, io.Discard, []string{root}, false, false)
+	rs, err := bad.Convert(ctx, io.Discard, []string{root}, ConvertOpts{})
 	if err != nil || len(rs) != 2 || rs[0].Err == "" || rs[1].Err == "" {
 		t.Fatalf("%+v %v", rs, err)
 	}
@@ -92,7 +92,7 @@ func TestConvertBacklog(t *testing.T) {
 	}
 
 	a, _ := newApp(t, "  []", encoder(halve)...)
-	rs, err = a.Convert(ctx, io.Discard, []string{root}, false, false)
+	rs, err = a.Convert(ctx, io.Discard, []string{root}, ConvertOpts{})
 	if err != nil || len(rs) != 2 || rs[0].Err != "" || rs[0].Size.Converted != 2 || rs[0].Size.Pages != 3 {
 		t.Fatalf("%+v %v", rs, err)
 	}
@@ -103,7 +103,7 @@ func TestConvertBacklog(t *testing.T) {
 		t.Fatal("dir chapter not converted:", err)
 	}
 	// Re-running finds nothing left to do.
-	rs, _ = a.Convert(ctx, io.Discard, []string{root}, false, false)
+	rs, _ = a.Convert(ctx, io.Discard, []string{root}, ConvertOpts{})
 	if !rs[0].Skipped || !rs[1].Skipped {
 		t.Fatalf("re-run should skip: %+v", rs)
 	}
@@ -121,7 +121,7 @@ func TestConvertRename(t *testing.T) {
 	}
 	run := func(a *App, root string) {
 		t.Helper()
-		rs, err := a.Convert(ctx, io.Discard, []string{root}, false, true)
+		rs, err := a.Convert(ctx, io.Discard, []string{root}, ConvertOpts{Rename: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -134,7 +134,7 @@ func TestConvertRename(t *testing.T) {
 
 	// Without a {converted} block there's nothing to append.
 	plain, _ := newApp(t, "  []", append(encoder(halve), "download.template={num}")...)
-	if _, err := plain.Convert(ctx, io.Discard, []string{t.TempDir()}, false, true); err == nil {
+	if _, err := plain.Convert(ctx, io.Discard, []string{t.TempDir()}, ConvertOpts{Rename: true}); err == nil {
 		t.Fatal("want error for a template without {converted}")
 	}
 
@@ -164,5 +164,42 @@ func TestConvertRename(t *testing.T) {
 	}
 	if got := ls(root); !slices.Equal(got, want) {
 		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestFindChaptersSymlinks(t *testing.T) {
+	base := t.TempDir()
+	lib, other := filepath.Join(base, "lib"), filepath.Join(base, "other")
+	writeCBZ(t, filepath.Join(lib, "Berserk", "001.cbz"), map[string]string{"01.jpg": "x"})
+	writeCBZ(t, filepath.Join(other, "Dandadan", "001.cbz"), map[string]string{"01.jpg": "x"})
+	os.MkdirAll(filepath.Join(other, "Loose"), 0o755) // a directory chapter
+	os.WriteFile(filepath.Join(other, "Loose", "01.png"), []byte("x"), 0o644)
+	os.Symlink(filepath.Join(other, "Dandadan"), filepath.Join(lib, "Dandadan"))                    // symlinked manga folder
+	os.Symlink(filepath.Join(other, "Dandadan", "001.cbz"), filepath.Join(lib, "Berserk", "x.cbz")) // symlinked chapter: same file
+	os.Symlink(lib, filepath.Join(lib, "Berserk", "loop"))                                          // cycle
+	os.Symlink(filepath.Join(base, "gone"), filepath.Join(lib, "dangling"))
+	os.Symlink(lib, filepath.Join(base, "link"))
+
+	real := func(p string) string { r, _ := filepath.EvalSymlinks(p); return r }
+	berserk, dandadan := real(filepath.Join(lib, "Berserk", "001.cbz")), real(filepath.Join(other, "Dandadan", "001.cbz"))
+	for _, c := range []struct {
+		name   string
+		paths  []string
+		follow bool
+		want   []string
+	}{
+		{"links inside are skipped", []string{lib}, false, []string{berserk}},
+		{"a linked path given is resolved", []string{filepath.Join(base, "link")}, false, []string{berserk}},
+		{"-L follows, once each, through a cycle", []string{lib}, true, []string{berserk, dandadan}},
+		{"a chapter directory given directly", []string{filepath.Join(other, "Loose")}, false, []string{real(filepath.Join(other, "Loose"))}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := findChapters(c.paths, c.follow)
+			slices.Sort(got)
+			slices.Sort(c.want)
+			if err != nil || !slices.Equal(got, c.want) {
+				t.Fatalf("got %q %v\nwant %q", got, err, c.want)
+			}
+		})
 	}
 }

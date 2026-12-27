@@ -10,7 +10,7 @@ import (
 )
 
 func convertCmd() *cobra.Command {
-	var dryRun, rename bool
+	var o core.ConvertOpts
 	cmd := &cobra.Command{
 		Use:   "convert <path>...",
 		Short: "Re-encode pages of chapters already downloaded (download.convert)",
@@ -21,10 +21,12 @@ pages already in the target format are left alone, so re-running is safe.
 By default a chapter keeps its name. With --rename, every chapter that ends up
 with at least one page in the target format (converted now or earlier) gets
 download.template's {converted} block appended to its name, unless it already
-ends with it (e.g. "… [Group].cbz" → "… [Group] (jxl).cbz").`,
+ends with it (e.g. "… [Group].cbz" → "… [Group] (jxl).cbz").
+The paths given are always resolved, but symlinks found inside them are skipped
+unless --follow-symlinks (-L) is set.`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: withApp(func(cmd *cobra.Command, args []string, a *core.App) error {
-			rs, err := a.Convert(cmd.Context(), a.Out, args, dryRun, rename)
+			rs, err := a.Convert(cmd.Context(), a.Out, args, o)
 			if err != nil {
 				return err
 			}
@@ -42,7 +44,7 @@ ends with it (e.g. "… [Group].cbz" → "… [Group] (jxl).cbz").`,
 				}
 			}
 			switch {
-			case dryRun:
+			case o.DryRun:
 			case total.Pages == 0:
 				fmt.Fprintf(a.Out, "\n%d chapter(s), nothing left to convert\n", len(rs))
 			default:
@@ -54,8 +56,9 @@ ends with it (e.g. "… [Group].cbz" → "… [Group] (jxl).cbz").`,
 			return cmd.Context().Err()
 		}),
 	}
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "show what would be converted")
-	cmd.Flags().BoolVar(&rename, "rename", false, "tag chapters holding target-format pages with the {converted} template block")
+	cmd.Flags().BoolVar(&o.DryRun, "dry-run", false, "show what would be converted")
+	cmd.Flags().BoolVarP(&o.FollowSymlinks, "follow-symlinks", "L", false, "search symlinked folders and convert symlinked cbz files at their target")
+	cmd.Flags().BoolVar(&o.Rename, "rename", false, "tag chapters holding target-format pages with the {converted} template block")
 	jsonFlag(cmd)
 	return cmd
 }

@@ -19,6 +19,13 @@ import (
 	"github.com/browningluke/mangathr/v3/internal/metadata"
 )
 
+// ConvertOpts are mangathr convert's flags.
+type ConvertOpts struct {
+	DryRun         bool // count what would be converted; change nothing
+	Rename         bool // append the template's {converted} block (see Convert)
+	FollowSymlinks bool // search symlinked folders and convert symlinked cbz files at their target
+}
+
 // ConvertResult is the outcome of converting one chapter already on disk.
 type ConvertResult struct {
 	Path    string        `json:"path"`
@@ -39,7 +46,11 @@ func isImage(name string) bool { return imageExts[strings.ToLower(filepath.Ext(n
 // rename, every chapter that ends up with at least one page in the target format
 // (converted now or earlier) gets download.template's {converted} block appended
 // to its name (e.g. " (jxl)"), unless it already ends with it.
-func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, dryRun, rename bool) ([]ConvertResult, error) {
+//
+// Paths given are always resolved; symlinks found while searching them are
+// skipped unless o.FollowSymlinks.
+func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, o ConvertOpts) ([]ConvertResult, error) {
+	dryRun, rename := o.DryRun, o.Rename
 	if a.Conv == nil {
 		return nil, errors.New("download.convert.command is not set; see the Conversion section of the README")
 	}
@@ -53,30 +64,9 @@ func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, dryRun, 
 	if err := a.Conv.Check(); err != nil {
 		return nil, err
 	}
-	var chapters []string
-	for _, root := range paths {
-		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if n := d.Name(); strings.HasSuffix(n, ".part") || strings.HasSuffix(n, ".old") {
-				return skip(d)
-			}
-			if !d.IsDir() {
-				if strings.EqualFold(filepath.Ext(p), ".cbz") {
-					chapters = append(chapters, p)
-				}
-				return nil
-			}
-			if hasImages(p) {
-				chapters = append(chapters, p)
-				return fs.SkipDir
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
+	chapters, err := findChapters(paths, o.FollowSymlinks)
+	if err != nil {
+		return nil, err
 	}
 	if len(chapters) == 0 {
 		return nil, errors.New("no chapters (cbz files or directories of images) found")
@@ -147,6 +137,66 @@ func (a *App) renameConverted(path, tag string, dryRun bool) (string, error) {
 		}
 	}
 	return to, nil
+}
+
+// findChapters returns the cbz files and chapter directories (directories with
+// images directly inside) under paths. Each path is resolved first. Symlinks
+// met while walking are skipped, or with follow, resolved: folders are walked
+// once each (so cycles end) and chapters are returned by their real path, once.
+func findChapters(paths []string, follow bool) ([]string, error) {
+	var out []string
+	walked, found := map[string]bool{}, map[string]bool{} // real paths
+	var walk func(root string) error
+	walk = func(root string) error {
+		real, err := filepath.EvalSymlinks(root)
+		if err != nil {
+			return err
+		}
+		if walked[real] {
+			return nil
+		}
+		walked[real] = true
+		return filepath.WalkDir(real, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if n := d.Name(); strings.HasSuffix(n, ".part") || strings.HasSuffix(n, ".old") {
+				return skip(d)
+			}
+			if d.Type()&fs.ModeSymlink != 0 {
+				if !follow {
+					return nil
+				}
+				if err := walk(p); err != nil && !errors.Is(err, fs.ErrNotExist) { // dangling links are ignored
+					return err
+				}
+				return nil
+			}
+			add := func() {
+				if !found[p] {
+					found[p] = true
+					out = append(out, p)
+				}
+			}
+			if !d.IsDir() {
+				if strings.EqualFold(filepath.Ext(p), ".cbz") {
+					add()
+				}
+				return nil
+			}
+			if hasImages(p) {
+				add()
+				return fs.SkipDir
+			}
+			return nil
+		})
+	}
+	for _, root := range paths {
+		if err := walk(root); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 func skip(d fs.DirEntry) error {
