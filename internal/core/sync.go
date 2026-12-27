@@ -7,6 +7,7 @@ import (
 
 	"github.com/browningluke/mangathr/v3/internal/source"
 	"github.com/browningluke/mangathr/v3/internal/store"
+	"github.com/browningluke/mangathr/v3/internal/ui"
 )
 
 // SyncReport lists what a sync changed (or would change, on dry run).
@@ -44,7 +45,7 @@ func (a *App) Sync(ctx context.Context, w io.Writer, s Src, prune, dryRun bool) 
 		if isTracked[m.ID] {
 			continue
 		}
-		fmt.Fprintf(w, "+ %s\n", m.Title)
+		fmt.Fprintln(w, ui.Line("+ ", m.Title, ""))
 		if !dryRun {
 			if _, err := a.Track(ctx, s, m, TrackOpts{}); err != nil {
 				fmt.Fprintf(w, "  ✗ %v\n", err)
@@ -60,7 +61,7 @@ func (a *App) Sync(ctx context.Context, w io.Writer, s Src, prune, dryRun bool) 
 			if isFollowed[m.MangaID] {
 				continue
 			}
-			fmt.Fprintf(w, "- %s\n", m.Title)
+			fmt.Fprintln(w, ui.Line("- ", m.Title, ""))
 			if !dryRun {
 				if err := a.Untrack(ctx, []*store.Manga{m}); err != nil {
 					r.Errors = append(r.Errors, err.Error())

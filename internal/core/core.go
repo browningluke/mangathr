@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -160,7 +161,7 @@ func (a *App) Download(ctx context.Context, w io.Writer, s Src, series, dir stri
 		}
 		names[a.DL.Path(job)] = true
 		if o.DryRun {
-			fmt.Fprintf(w, "  would download %s\n", a.DL.Path(job))
+			fmt.Fprintln(w, ui.Line("  would download ", filepath.Base(a.DL.Path(job)), ""))
 			out = append(out, Result{Chapter: c, Path: a.DL.Path(job)})
 			continue
 		}
@@ -175,7 +176,7 @@ func (a *App) chapter(ctx context.Context, w io.Writer, s Src, job download.Job,
 	pages, err := s.Pages(ctx, job.Chapter)
 	if err != nil {
 		r.Err = err.Error()
-		fmt.Fprintf(w, "  ✗ %s: %v\n", label, err)
+		failLine(w, label, err)
 		return r
 	}
 
@@ -193,18 +194,14 @@ func (a *App) chapter(ctx context.Context, w io.Writer, s Src, job download.Job,
 	switch {
 	case errors.Is(err, download.ErrExists):
 		r.Skipped = true
-		fmt.Fprintf(w, "  - %s: already downloaded\n", label)
+		fmt.Fprintln(w, ui.Line("  - ", label, "  (already downloaded)"))
 		return r
 	case err != nil:
 		r.Err = err.Error()
-		fmt.Fprintf(w, "  ✗ %s: %v\n", label, err)
+		failLine(w, label, err)
 		return r
 	}
-	if r.Size != nil {
-		fmt.Fprintf(w, "  ✓ %s  %s%s\n", label, r.Size.Summary(), kept(*r.Size))
-	} else {
-		fmt.Fprintf(w, "  ✓ %s\n", label)
-	}
+	okLine(w, label, r.Size)
 
 	hc := hook.Context{Manga: hook.Manga{Title: job.Series, Source: s.Display}}
 	hc.Chapter = hook.Chapter{Num: job.Chapter.Num, Title: job.Chapter.Title, Path: r.Path,
@@ -212,16 +209,45 @@ func (a *App) chapter(ctx context.Context, w io.Writer, s Src, job download.Job,
 		SizeBefore: st.Before, SizeAfter: st.After}
 	if err := a.Hooks.Fire(ctx, hook.DownloadChapter, hc); err != nil {
 		r.Err = err.Error() // abortOnError hook: chapter counts as failed and is retried next update
-		fmt.Fprintf(w, "  ✗ %s: %v\n", label, err)
+		failLine(w, label, err)
 	}
 	return r
+}
+
+// Chapter result lines: status and sizes first, at fixed width, then the name,
+// which is the only part shortened to fit the terminal. Errors go on their own
+// line, in full.
+//
+//	✓  -37%   4.1 MB → 2.6 MB    Chapter 256 - What Does It Matter? (en) [Group]
+//	✗ Chapter 3 (en)
+//	    cjxl: exit status 1
+func okLine(w io.Writer, name string, size *convert.Stats) {
+	if size == nil {
+		fmt.Fprintln(w, ui.Line("  ✓ ", name, ""))
+		return
+	}
+	fmt.Fprintln(w, ui.Line("  ✓ "+sizeCol(*size)+"  ", name, kept(*size)))
+}
+
+func failLine(w io.Writer, name string, err error) {
+	fmt.Fprintln(w, ui.Line("  ✗ ", name, ""))
+	fmt.Fprintf(w, "      %v\n", err)
+}
+
+// sizeCol is " -37%   4.1 MB → 2.6 MB  ", the same width for every chapter.
+func sizeCol(s convert.Stats) string {
+	pct := 0.0
+	if s.Before > 0 {
+		pct = 100 * float64(s.After-s.Before) / float64(s.Before)
+	}
+	return fmt.Sprintf("%5s  %8s → %-8s", fmt.Sprintf("%+.0f%%", pct), convert.Bytes(s.Before), convert.Bytes(s.After))
 }
 
 func kept(s convert.Stats) string {
 	if s.Kept == 0 {
 		return ""
 	}
-	return fmt.Sprintf(", %d page(s) kept original", s.Kept)
+	return fmt.Sprintf("  (%d kept)", s.Kept) // short: it's never trimmed, the name is
 }
 
 // Sizes sums the conversion stats of rs; ok is false when conversion was off.

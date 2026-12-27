@@ -13,6 +13,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/huh"
+	"github.com/mattn/go-runewidth"
 	"github.com/schollz/progressbar/v3"
 	"golang.org/x/term"
 )
@@ -103,6 +104,43 @@ func JSON(w io.Writer, v any) error {
 	return enc.Encode(v)
 }
 
+// Width is stdout's terminal width, or 0 when stdout isn't a terminal (logs,
+// pipes, Kubernetes): then Line and PathLine never shorten anything.
+func Width() int {
+	w, _, err := term.GetSize(int(os.Stdout.Fd()))
+	if err != nil {
+		return 0
+	}
+	return w
+}
+
+// Line is prefix+name+suffix, with only name shortened (its end replaced by
+// "…") so the line fits the terminal. Put the fixed-width parts (status, sizes)
+// in prefix and short notes in suffix; they are never cut.
+func Line(prefix, name, suffix string) string {
+	return fit(prefix, name, suffix, Width(), false)
+}
+
+// PathLine is Line for paths: it cuts the start of name ("…/Series/"), keeping
+// the end, which is the part that tells chapters apart.
+func PathLine(prefix, name, suffix string) string {
+	return fit(prefix, name, suffix, Width(), true)
+}
+
+func fit(prefix, name, suffix string, width int, left bool) string {
+	avail := width - runewidth.StringWidth(prefix) - runewidth.StringWidth(suffix)
+	if width == 0 || runewidth.StringWidth(name) <= avail {
+		return prefix + name + suffix
+	}
+	avail = max(avail, 1)
+	if left {
+		name = runewidth.TruncateLeft(name, runewidth.StringWidth(name)-avail+1, "…")
+	} else {
+		name = runewidth.Truncate(name, avail, "…")
+	}
+	return prefix + name + suffix
+}
+
 // Bar is a progress counter; a no-op when not on a TTY.
 type Bar interface {
 	Add(int) error
@@ -119,9 +157,26 @@ func Progress(n int, label string) Bar {
 	if !term.IsTerminal(int(os.Stderr.Fd())) {
 		return nopBar{}
 	}
+	w, _, _ := term.GetSize(int(os.Stderr.Fd()))
+	return newBar(os.Stderr, n, label, w)
+}
+
+const (
+	barWidth = 20
+	// barRest is what a bar draws besides its label and bar:
+	// " 100% |" + "| (1234/1234) [10m10s:59m59s]".
+	barRest = 36
+)
+
+// newBar draws to out, with label shortened so the line fits width columns (0 = unknown).
+func newBar(out io.Writer, n int, label string, width int) *progressbar.ProgressBar {
+	if width > 0 {
+		label = fit("", label, "", max(width-barWidth-barRest, 8), false)
+	}
 	return progressbar.NewOptions(n,
-		progressbar.OptionSetWriter(os.Stderr),
+		progressbar.OptionSetWriter(out),
 		progressbar.OptionSetDescription(label),
+		progressbar.OptionSetWidth(barWidth),
 		progressbar.OptionShowCount(),
 		progressbar.OptionClearOnFinish(),
 	)

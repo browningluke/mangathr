@@ -14,6 +14,7 @@ import (
 	"github.com/browningluke/mangathr/v3/internal/hook"
 	"github.com/browningluke/mangathr/v3/internal/source"
 	"github.com/browningluke/mangathr/v3/internal/store"
+	"github.com/browningluke/mangathr/v3/internal/ui"
 )
 
 // Report is the outcome of checking one tracked manga.
@@ -60,7 +61,8 @@ func (a *App) updateOne(ctx context.Context, w io.Writer, m *store.Manga, bars, 
 
 	fail := func(err error) Report {
 		r.Err = err.Error()
-		fmt.Fprintf(w, "%s: error: %v\n", m.Title, err)
+		fmt.Fprintln(w, ui.Line("", m.Title, ": error"))
+		fmt.Fprintf(w, "    %v\n", err)
 		hc.Error = &hook.Error{Message: r.Err}
 		if herr := a.Hooks.Fire(ctx, hook.UpdateError, hc); herr != nil {
 			r.Err += "; " + herr.Error()
@@ -86,9 +88,9 @@ func (a *App) updateOne(ctx context.Context, w io.Writer, m *store.Manga, bars, 
 	unseen := source.Unseen(chs, seen)
 	r.New = len(unseen)
 	if r.New == 0 {
-		fmt.Fprintf(w, "%s: up to date\n", m.Title)
+		fmt.Fprintln(w, ui.Line("", m.Title, ": up to date"))
 	} else {
-		fmt.Fprintf(w, "%s: %d new\n", m.Title, r.New)
+		fmt.Fprintln(w, ui.Line("", m.Title, fmt.Sprintf(": %d new", r.New)))
 		dir := filepath.Join(a.Cfg.Download.UpdatePath, m.Mapping) // stored as-is: v2 rows must keep their directory
 		r.Results = a.Download(ctx, w, s, m.Title, dir, unseen, DownloadOpts{DryRun: dryRun, Bars: bars, Unseen: true})
 	}

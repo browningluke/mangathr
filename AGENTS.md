@@ -40,10 +40,12 @@ internal/
   hook/             Dispatcher (event filter, aggregate, fireIfEmpty, abortOnError) + types: discord, webhook, exec.
   store/            Thin ent wrapper: Open (migrate), List, Find, Track, MarkSeen, Untrack.
   httpx/            The only HTTP client: retries, backoff, Retry-After, optional rate.Limiter.
-  ui/               TTY detection, huh prompts, tables, JSON, progress bars.
+  ui/               TTY detection, huh prompts, tables, JSON, progress bars, Line/PathLine.
 examples/           config.yml (embedded; written by `mangathr config init`).
 ent/                Generated ORM. Only ent/schema/*.go is hand-written.
 ```
+
+Progress lines (`update`, `sync`, `convert`, `download`) put fixed-width parts (status, sizes) first and the name last, and go through `ui.Line` (or `ui.PathLine` for paths) so only the name is shortened to the terminal width; off a terminal nothing is cut. Errors get their own line, in full.
 
 Errors are plain `error`s returned up to `main`, which prints them and exits 1 (130 on interrupt). Never call `os.Exit` or `log.Fatal` below `main`. Logging uses `log/slog` (stderr); user-facing progress goes to `App.Out` (stdout, or `io.Discard` under `--json`).
 

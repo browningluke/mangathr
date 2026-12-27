@@ -17,6 +17,7 @@ import (
 	"github.com/browningluke/mangathr/v3/internal/convert"
 	"github.com/browningluke/mangathr/v3/internal/download"
 	"github.com/browningluke/mangathr/v3/internal/metadata"
+	"github.com/browningluke/mangathr/v3/internal/ui"
 )
 
 // ConvertOpts are mangathr convert's flags.
@@ -73,7 +74,13 @@ func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, o Conver
 	}
 
 	var out []ConvertResult
+	lastDir := ""
 	for _, p := range chapters {
+		if dir := filepath.Dir(p); dir != lastDir { // chapters are grouped under their folder
+			fmt.Fprintln(w, ui.PathLine("", displayDir(dir)+string(filepath.Separator), ""))
+			lastDir = dir
+		}
+		name := filepath.Base(p)
 		if ctx.Err() != nil {
 			out = append(out, ConvertResult{Path: p, Err: ctx.Err().Error()})
 			continue
@@ -88,16 +95,16 @@ func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, o Conver
 		switch {
 		case err != nil:
 			r.Err = err.Error()
-			fmt.Fprintf(w, "  ✗ %s: %v\n", p, err)
+			failLine(w, name, err)
 		case r.Skipped:
-			fmt.Fprintf(w, "  - %s: nothing to convert\n", p)
+			fmt.Fprintln(w, ui.Line("  - ", name, "  (nothing to convert)"))
 		case dryRun:
-			fmt.Fprintf(w, "  would convert %d page(s), %s: %s\n", r.Size.Converted, convert.Bytes(r.Size.Before), p)
+			fmt.Fprintln(w, ui.Line(fmt.Sprintf("  would convert %4d page(s), %8s  ", r.Size.Converted, convert.Bytes(r.Size.Before)), name, ""))
 		default:
-			fmt.Fprintf(w, "  ✓ %s  %s%s\n", p, r.Size.Summary(), kept(r.Size))
+			okLine(w, name, &r.Size)
 		}
 		if r.Renamed != "" && err == nil {
-			fmt.Fprintf(w, "    → %s\n", filepath.Base(r.Renamed))
+			fmt.Fprintln(w, ui.Line("    → ", filepath.Base(r.Renamed), ""))
 		}
 		out = append(out, r)
 	}
@@ -197,6 +204,21 @@ func findChapters(paths []string, follow bool) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// displayDir shows dir relative to the working directory when it's inside it.
+func displayDir(dir string) string {
+	wd, err := os.Getwd()
+	if err != nil {
+		return dir
+	}
+	if wd, err = filepath.EvalSymlinks(wd); err != nil { // chapter paths are resolved too
+		return dir
+	}
+	if rel, err := filepath.Rel(wd, dir); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return rel
+	}
+	return dir
 }
 
 func skip(d fs.DirEntry) error {
