@@ -216,9 +216,12 @@ func hasImages(dir string) bool {
 	return false
 }
 
+// entry is one file of a chapter. Its bytes are read only when needed, so a
+// chapter is never held in memory whole: at most `workers` pages are in flight.
 type entry struct {
 	name string
-	b    []byte
+	size int64
+	read func() ([]byte, error)
 }
 
 // convertChapter rebuilds one chapter. With dryRun, Size.Converted/Before
@@ -226,10 +229,11 @@ type entry struct {
 // has (or, on dry run, would likely have) a page in the target format afterwards.
 func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (st convert.Stats, skipped, hasTarget bool, err error) {
 	isDir := !strings.EqualFold(filepath.Ext(path), ".cbz")
-	entries, err := readChapter(path, isDir)
+	entries, closeSrc, err := openChapter(path, isDir)
 	if err != nil {
 		return st, false, false, err
 	}
+	defer closeSrc()
 	want, have := 0, 0
 	for _, e := range entries {
 		if strings.EqualFold(strings.TrimPrefix(filepath.Ext(e.name), "."), a.Conv.Tag()) {
@@ -239,7 +243,7 @@ func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (st 
 			want++
 			if dryRun {
 				st.Converted++
-				st.Before += int64(len(e.b))
+				st.Before += e.size
 			}
 		}
 	}
@@ -261,27 +265,33 @@ func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (st 
 	}
 	var mu sync.Mutex
 	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(a.Cfg.Download.Convert.Workers) // Conv caps encoders; this bounds goroutines
+	g.SetLimit(a.Cfg.Download.Convert.Workers) // also bounds pages read at once
 	for _, e := range entries {
-		if !isImage(e.name) { // ComicInfo.xml, metadata.json…: copy as-is
-			if err := wr.Add(e.name, e.b); err != nil {
-				g.Wait()
-				return st, false, false, errors.Join(err, wr.Close(), os.RemoveAll(part))
-			}
-			continue
-		}
 		g.Go(func() error {
-			name, b, s, err := a.Conv.Page(gctx, e.name, e.b)
+			if err := gctx.Err(); err != nil { // another page failed: don't read more
+				return err
+			}
+			b, err := e.read()
+			if err != nil {
+				return fmt.Errorf("%s: %w", e.name, err)
+			}
+			if !isImage(e.name) { // ComicInfo.xml, metadata.json…: copy as-is
+				return wr.Add(e.name, b)
+			}
+			name, out, s, err := a.Conv.Page(gctx, e.name, b)
 			mu.Lock()
 			st.Add(s)
 			mu.Unlock()
 			if err != nil {
 				return err
 			}
-			return wr.Add(name, b)
+			return wr.Add(name, out)
 		})
 	}
 	err = errors.Join(g.Wait(), wr.Close())
+	if cerr := closeSrc(); err == nil {
+		err = cerr // close before swapping: the original is renamed over
+	}
 	if err == nil {
 		err = swap(part, path, isDir)
 	}
@@ -291,46 +301,45 @@ func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (st 
 	return st, false, have > 0 || st.Converted > 0, err
 }
 
-func readChapter(path string, isDir bool) ([]entry, error) {
-	var out []entry
+// openChapter lists a chapter's files without reading them. release frees the
+// cbz; it's safe to call more than once.
+func openChapter(path string, isDir bool) (entries []entry, release func() error, err error) {
 	if isDir {
 		ents, err := os.ReadDir(path)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, e := range ents {
-			if e.IsDir() {
+			info, err := e.Info()
+			if err != nil {
+				return nil, nil, err
+			}
+			if info.IsDir() {
 				continue
 			}
-			b, err := os.ReadFile(filepath.Join(path, e.Name()))
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, entry{e.Name(), b})
+			p := filepath.Join(path, e.Name())
+			entries = append(entries, entry{e.Name(), info.Size(), func() ([]byte, error) { return os.ReadFile(p) }})
 		}
-		return out, nil
+		return entries, func() error { return nil }, nil
 	}
 	z, err := zip.OpenReader(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	defer z.Close()
 	for _, f := range z.File {
 		if f.FileInfo().IsDir() {
 			continue
 		}
-		rc, err := f.Open()
-		if err != nil {
-			return nil, err
-		}
-		b, err := io.ReadAll(rc)
-		rc.Close()
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", f.Name, err)
-		}
-		out = append(out, entry{f.Name, b})
+		entries = append(entries, entry{f.Name, int64(f.UncompressedSize64), func() ([]byte, error) {
+			rc, err := f.Open() // zip entries can be opened concurrently
+			if err != nil {
+				return nil, err
+			}
+			defer rc.Close()
+			return io.ReadAll(rc)
+		}})
 	}
-	return out, nil
+	return entries, sync.OnceValue(z.Close), nil
 }
 
 // swap replaces path with part. A file is a single rename; a directory goes

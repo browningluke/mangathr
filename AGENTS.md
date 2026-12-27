@@ -87,7 +87,7 @@ New **events** go in the `events` list in `hook.go` and are fired from `core`.
 
 ## Conversion
 
-`download.convert` is generic: mangathr knows no encoder flags. One `convert.Converter` lives on `core.App` and is shared by the downloader and `mangathr convert`, so `workers` caps encoders process-wide. Don't create a second Converter. Tests fake the encoder with `sh -c` (download, core) or by re-executing the test binary (convert).
+`download.convert` is generic: mangathr knows no encoder flags. One `convert.Converter` lives on `core.App` and is shared by the downloader and `mangathr convert`, so `workers` caps encoders process-wide. Don't create a second Converter. `mangathr convert` reads pages on demand (`openChapter`); never load a whole chapter into memory, since volumes can be hundreds of MB. Tests fake the encoder with `sh -c` (download, core) or by re-executing the test binary (convert).
 
 ## Conventions
 
