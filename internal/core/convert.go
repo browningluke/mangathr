@@ -147,7 +147,7 @@ func (a *App) renameConverted(path, tag string, dryRun bool) (string, error) {
 }
 
 // findChapters returns the cbz files and chapter directories (directories with
-// images directly inside) under paths. Each path is resolved first. Symlinks
+// images directly inside and no cbz files; see isChapterDir) under paths. Each path is resolved first. Symlinks
 // met while walking are skipped, or with follow, resolved: folders are walked
 // once each (so cycles end) and chapters are returned by their real path, once.
 func findChapters(paths []string, follow bool) ([]string, error) {
@@ -155,7 +155,11 @@ func findChapters(paths []string, follow bool) ([]string, error) {
 	walked, found := map[string]bool{}, map[string]bool{} // real paths
 	var walk func(root string) error
 	walk = func(root string) error {
-		real, err := filepath.EvalSymlinks(root)
+		abs, err := filepath.Abs(root) // so "." gets a real name for display and --rename
+		if err != nil {
+			return err
+		}
+		real, err := filepath.EvalSymlinks(abs)
 		if err != nil {
 			return err
 		}
@@ -191,7 +195,7 @@ func findChapters(paths []string, follow bool) ([]string, error) {
 				}
 				return nil
 			}
-			if hasImages(p) {
+			if isChapterDir(p) {
 				add()
 				return fs.SkipDir
 			}
@@ -228,14 +232,22 @@ func skip(d fs.DirEntry) error {
 	return nil
 }
 
-func hasImages(dir string) bool {
+// isChapterDir reports whether dir is a chapter of loose images: it has images
+// directly inside and no cbz files. A folder holding cbz files is a series or
+// library folder, even with a cover.jpg beside its chapters.
+func isChapterDir(dir string) bool {
 	ents, _ := os.ReadDir(dir)
+	images := false
 	for _, e := range ents {
-		if !e.IsDir() && isImage(e.Name()) {
-			return true
+		switch {
+		case e.IsDir():
+		case strings.EqualFold(filepath.Ext(e.Name()), ".cbz"):
+			return false
+		case isImage(e.Name()):
+			images = true
 		}
 	}
-	return false
+	return images
 }
 
 // entry is one file of a chapter. Its bytes are read only when needed, so a

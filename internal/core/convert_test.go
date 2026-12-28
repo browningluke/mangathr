@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/browningluke/mangathr/v3/internal/source"
@@ -201,5 +202,24 @@ func TestFindChaptersSymlinks(t *testing.T) {
 				t.Fatalf("got %q %v\nwant %q", got, err, c.want)
 			}
 		})
+	}
+}
+
+// A series folder with a cover beside its chapters is searched, not converted
+// as one chapter of images; "." works as a path.
+func TestFindChaptersSeriesFolder(t *testing.T) {
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	os.WriteFile(filepath.Join(dir, "cover.jpg"), []byte("x"), 0o644)
+	writeCBZ(t, filepath.Join(dir, "001.cbz"), map[string]string{"01.jpg": "x"})
+	os.MkdirAll(filepath.Join(dir, "Loose"), 0o755)
+	os.WriteFile(filepath.Join(dir, "Loose", "01.png"), []byte("x"), 0o644)
+	t.Chdir(dir)
+	got, err := findChapters([]string{"."}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{filepath.Join(dir, "001.cbz"), filepath.Join(dir, "Loose")}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("found %v, want %v", got, want)
 	}
 }
