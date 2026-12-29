@@ -142,9 +142,12 @@ func (s *Store) Lock(ctx context.Context) error {
 
 const pgLockKey = 0x6d616e67 // "mang"
 
+// pgDSN quotes each value so spaces and quotes in e.g. the password survive.
+// Opts is passed through as written ("key=value ...").
 func pgDSN(p config.Postgres, db string) string {
-	return fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s %s",
-		p.Host, p.Port, p.User, p.Password, db, p.SSLMode, p.Opts)
+	q := strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace
+	return fmt.Sprintf("host='%s' port=%d user='%s' password='%s' dbname='%s' sslmode='%s' %s",
+		q(p.Host), p.Port, q(p.User), q(p.Password), q(db), q(p.SSLMode), p.Opts)
 }
 
 func createDatabase(ctx context.Context, p config.Postgres) error {
