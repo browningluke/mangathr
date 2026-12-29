@@ -212,13 +212,16 @@ func findChapters(w io.Writer, paths []string, follow, dryRun bool) ([]string, e
 				}
 				return nil
 			}
-			ok, sub := isChapterDir(p)
-			if ok {
+			images, subs := isChapterDir(p)
+			if images > 0 && len(subs) == 0 {
 				add(p)
 				return fs.SkipDir
 			}
-			if sub != "" {
-				fmt.Fprintln(w, ui.PathLine("skipped ", displayDir(p), ": images beside subfolder "+sub))
+			for _, sub := range subs { // a series folder's chapter folders are expected; anything else isn't
+				if n, ss := isChapterDir(filepath.Join(p, sub)); n == 0 || len(ss) > 0 {
+					fmt.Fprintln(w, ui.PathLine(fmt.Sprintf("left %d loose image(s) in ", images), displayDir(p), ": has subfolder "+sub))
+					break
+				}
 			}
 			return nil
 		})
@@ -259,8 +262,8 @@ func stranded(p string, d fs.DirEntry) (orig string, ok bool) {
 	if _, err := os.Lstat(orig + ".part"); err != nil {
 		return "", false
 	}
-	isCh, _ := isChapterDir(p)
-	return orig, isCh
+	n, subs := isChapterDir(p)
+	return orig, n > 0 && len(subs) == 0
 }
 
 func skip(d fs.DirEntry) error {
@@ -270,36 +273,35 @@ func skip(d fs.DirEntry) error {
 	return nil
 }
 
-// isChapterDir reports whether dir is a chapter of loose images: it has images
-// directly inside and no cbz files or subfolders (other than OS caches; see
-// osFolder). A folder holding cbz files or folders is a series or library
-// folder, even with a cover.jpg beside its chapters; its loose images are left
-// alone, since a chapter is rebuilt flat and would lose its subfolders. sub names
-// the subfolder that stopped a folder of images (and no cbz files) being one.
-func isChapterDir(dir string) (ok bool, sub string) {
+// isChapterDir counts the images directly in dir and lists its subfolders
+// (other than OS caches; see osFolders). dir is a chapter of loose images when
+// it has images and no cbz files or subfolders. A folder holding cbz files or
+// folders is a series or library folder, even with a cover.jpg beside its
+// chapters; its loose images are left alone, since a chapter is rebuilt flat and
+// would lose its subfolders. A folder with cbz files reports no images.
+func isChapterDir(dir string) (images int, subs []string) {
 	ents, _ := os.ReadDir(dir)
-	images := false
 	for _, e := range ents {
 		switch {
 		case strings.EqualFold(filepath.Ext(e.Name()), ".cbz"):
-			return false, ""
+			return 0, nil
 		case e.IsDir():
-			if !osFolder(e.Name()) {
-				sub = e.Name()
+			if !osFolders[e.Name()] {
+				subs = append(subs, e.Name())
 			}
 		case isImage(e.Name()):
-			images = true
+			images++
 		}
 	}
-	if !images {
-		return false, ""
+	if images == 0 {
+		return 0, nil
 	}
-	return sub == "", sub
+	return images, subs
 }
 
-// osFolder reports folders the OS or NAS adds (.thumbnails, Synology's @eaDir):
-// they don't stop a folder being a chapter, and aren't kept when it's rebuilt.
-func osFolder(name string) bool { return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "@") }
+// osFolders are caches the OS or a NAS adds inside folders: they don't stop a
+// folder being a chapter, and aren't kept when it's rebuilt.
+var osFolders = map[string]bool{"@eaDir": true, ".thumbnails": true, ".@__thumb": true}
 
 // entry is one file of a chapter. Its bytes are read only when needed, so a
 // chapter is never held in memory whole: at most `workers` pages are in flight.
@@ -399,7 +401,7 @@ func openChapter(path string, isDir bool) (entries []entry, release func() error
 			if err != nil {
 				return nil, nil, err
 			}
-			if info.IsDir() && osFolder(e.Name()) {
+			if info.IsDir() && osFolders[e.Name()] {
 				continue
 			}
 			if info.IsDir() { // never rebuild (and so delete) a folder we can't copy whole

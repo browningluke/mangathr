@@ -283,7 +283,7 @@ func TestConvertKeepsOriginalWhenNothingShrinks(t *testing.T) {
 // backup, not the folder given, and not on dry run.
 func TestConvertLeavesOtherOldFolders(t *testing.T) {
 	root, _ := filepath.EvalSymlinks(t.TempDir())
-	lib := filepath.Join(root, "Library.old") // the path given
+	lib := filepath.Join(root, "Library.old")            // the path given
 	os.MkdirAll(filepath.Join(lib, "backup.old"), 0o755) // no .part beside it
 	os.WriteFile(filepath.Join(lib, "backup.old", "01.png"), []byte("png"), 0o644)
 	os.MkdirAll(filepath.Join(lib, "002.old"), 0o755) // a killed swap
@@ -308,17 +308,32 @@ func TestConvertLeavesOtherOldFolders(t *testing.T) {
 	}
 }
 
-// NAS and OS cache folders don't stop a folder being a chapter, and aren't kept.
-func TestConvertIgnoresOSFolders(t *testing.T) {
-	ch, _ := filepath.EvalSymlinks(t.TempDir())
-	os.WriteFile(filepath.Join(ch, "01.png"), []byte("pngpngpng"), 0o644)
-	os.MkdirAll(filepath.Join(ch, "@eaDir"), 0o755)
+// NAS and OS cache folders don't stop a folder being a chapter; other dot
+// folders do (they'd be lost on rebuild). Only a subfolder that isn't a chapter
+// is reported: a cover beside chapter folders is normal.
+func TestConvertSubfolders(t *testing.T) {
+	root, _ := filepath.EvalSymlinks(t.TempDir())
+	page := func(dir string) {
+		os.MkdirAll(dir, 0o755)
+		os.WriteFile(filepath.Join(dir, "01.png"), []byte("pngpngpng"), 0o644)
+	}
+	series := filepath.Join(root, "Series")
+	page(series)                       // cover beside chapter folders
+	page(filepath.Join(series, "001")) // a chapter
+	os.MkdirAll(filepath.Join(series, "001", "@eaDir"), 0o755)
+	notes := filepath.Join(root, "Notes")
+	page(notes)
+	os.MkdirAll(filepath.Join(notes, ".notes"), 0o755) // the user's: keep the folder whole
 	a, _ := newApp(t, "  []", encoder(halve)...)
-	rs, err := a.Convert(context.Background(), io.Discard, []string{ch}, ConvertOpts{})
-	if err != nil || len(rs) != 1 || rs[0].Err != "" {
+	var out bytes.Buffer
+	rs, err := a.Convert(context.Background(), &out, []string{root}, ConvertOpts{})
+	if err != nil || len(rs) != 1 || rs[0].Path != filepath.Join(series, "001") || rs[0].Err != "" {
 		t.Fatalf("%+v %v", rs, err)
 	}
-	if _, err := os.Stat(filepath.Join(ch, "01.jxl")); err != nil {
+	if o := out.String(); strings.Contains(o, "in Series") || !strings.Contains(o, "Notes: has subfolder .notes") {
+		t.Fatal(o)
+	}
+	if _, err := os.Stat(filepath.Join(notes, ".notes")); err != nil {
 		t.Fatal(err)
 	}
 }
