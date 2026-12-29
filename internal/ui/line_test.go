@@ -37,7 +37,7 @@ func TestBarFits(t *testing.T) {
 	const width = 70
 	widest := func(width int) int {
 		var buf strings.Builder
-		b := newBar(&buf, 1234, "  Chapter 3 - Definitely Not Designed to Break The Reader (or Tachi, or Paper) (en)", width)
+		b := newBar(&buf, 1234, "  Chapter 3 - Definitely Not Designed to Break The Reader (or Tachi, or Paper) (en)", width, true)
 		for range 1234 {
 			b.Add(1)
 		}
@@ -54,5 +54,15 @@ func TestBarFits(t *testing.T) {
 	}
 	if w := widest(0); w <= width { // control: untrimmed, the same label overflows
 		t.Fatalf("control: untrimmed bar is only %d columns", w)
+	}
+}
+
+func TestBarInvisible(t *testing.T) {
+	var buf strings.Builder
+	b := newBar(&buf, 3, "x", 80, false)
+	b.Add(3)
+	b.Finish()
+	if buf.Len() != 0 {
+		t.Fatalf("invisible bar wrote %q", buf.String())
 	}
 }

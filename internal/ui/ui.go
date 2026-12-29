@@ -141,24 +141,11 @@ func fit(prefix, name, suffix string, width int, left bool) string {
 	return prefix + name + suffix
 }
 
-// Bar is a progress counter; a no-op when not on a TTY.
-type Bar interface {
-	Add(int) error
-	Finish() error
-}
-
-type nopBar struct{}
-
-func (nopBar) Add(int) error { return nil }
-func (nopBar) Finish() error { return nil }
-
-// Progress returns a bar of n steps on a TTY, or a no-op otherwise.
-func Progress(n int, label string) Bar {
-	if !term.IsTerminal(int(os.Stderr.Fd())) {
-		return nopBar{}
-	}
-	w, _, _ := term.GetSize(int(os.Stderr.Fd()))
-	return newBar(os.Stderr, n, label, w)
+// Progress returns a bar of n steps on stderr; it draws nothing when stderr isn't a TTY.
+func Progress(n int, label string) *progressbar.ProgressBar {
+	fd := int(os.Stderr.Fd())
+	w, _, _ := term.GetSize(fd)
+	return newBar(os.Stderr, n, label, w, term.IsTerminal(fd))
 }
 
 const (
@@ -169,7 +156,7 @@ const (
 )
 
 // newBar draws to out, with label shortened so the line fits width columns (0 = unknown).
-func newBar(out io.Writer, n int, label string, width int) *progressbar.ProgressBar {
+func newBar(out io.Writer, n int, label string, width int, visible bool) *progressbar.ProgressBar {
 	if width > 0 {
 		label = fit("", label, "", max(width-barWidth-barRest, 8), false)
 	}
@@ -179,5 +166,6 @@ func newBar(out io.Writer, n int, label string, width int) *progressbar.Progress
 		progressbar.OptionSetWidth(barWidth),
 		progressbar.OptionShowCount(),
 		progressbar.OptionClearOnFinish(),
+		progressbar.OptionSetVisibility(visible),
 	)
 }
