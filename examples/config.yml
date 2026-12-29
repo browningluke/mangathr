@@ -77,6 +77,9 @@ sources:
     language: english          # english | spanish | french | indonesian | portuguese | russian | thai
     quality: super_high        # super_high | high | low
     split: false               # split double-page spreads
+  kmanga:
+    template: ""
+    lossless: false            # true: pages as PNG (~4.5x bigger) instead of JPEG q95
 
 # Hooks run on events: download.chapter, update.success, update.error.
 # Fields are Go text/templates; see README "Hooks" for the template data.

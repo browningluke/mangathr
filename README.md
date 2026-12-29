@@ -151,6 +151,7 @@ If two different chapters would get the same name, the later one gets a short ID
 | `mangadex` | https://mangadex.org/ | ✓ | ✓ | ✓ |
 | `cubari` | https://cubari.moe/ | ✓ | gist & imgchest only | ✗ |
 | `mangaplus` | https://mangaplus.shueisha.co.jp/ | ✓ | ✓ | ✗ |
+| `kmanga` | https://kmanga.kodansha.com/ | free chapters | ✓ | ✗ |
 
 Every source accepts `template` (overrides `download.template`) and `groups: {include: [...], exclude: [...]}`, which apply to both download and update.
 
@@ -191,6 +192,16 @@ sources:
     language: english       # english | spanish | french | indonesian | portuguese | russian | thai
     quality: super_high     # super_high | high | low
     split: false            # split double-page spreads
+```
+
+### KManga
+
+Queries can be a title, a `…/title/<id>` (or episode) URL or a numeric ID. Only chapters readable without an account are listed; paid ones appear as new once they turn free. Pages are served scrambled, so each is reassembled and re-encoded.
+
+```yaml
+sources:
+  kmanga:
+    lossless: false         # true: save pages as PNG (~4.5× bigger) instead of JPEG quality 95
 ```
 
 ## Hooks

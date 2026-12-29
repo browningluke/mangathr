@@ -34,7 +34,7 @@ internal/
                     Decode() matches keys case-insensitively and rejects unknown keys.
   source/           Source/Trackable/Connection interfaces, registry, shared chapter helpers
                     (FilterGroups, Unseen, Select, SortKey, Label).
-    mangadex/ cubari/ mangaplus/   implementations; all/ blank-imports them.
+    mangadex/ cubari/ mangaplus/ kmanga/   implementations; all/ blank-imports them.
   download/         Downloader: pages → (convert) → .part cbz/dir → rename. Filename templates (Name, Clean).
   convert/          Runs pages through the user's own encoder (download.convert); size Stats. No encoders shipped.
   metadata/         Agent registry: comicinfo, json.
