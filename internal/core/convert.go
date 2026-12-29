@@ -146,8 +146,8 @@ func (a *App) renameConverted(path, tag string, dryRun bool) (string, error) {
 	return to, nil
 }
 
-// findChapters returns the cbz files and chapter directories (directories with
-// images directly inside and no cbz files; see isChapterDir) under paths. Each path is resolved first. Symlinks
+// findChapters returns the cbz files and chapter directories (see isChapterDir)
+// under paths. Each path is resolved first. Symlinks
 // met while walking are skipped, or with follow, resolved: folders are walked
 // once each (so cycles end) and chapters are returned by their real path, once.
 func findChapters(paths []string, follow bool) ([]string, error) {
@@ -233,15 +233,16 @@ func skip(d fs.DirEntry) error {
 }
 
 // isChapterDir reports whether dir is a chapter of loose images: it has images
-// directly inside and no cbz files. A folder holding cbz files is a series or
-// library folder, even with a cover.jpg beside its chapters.
+// directly inside and no cbz files or subfolders. A folder holding cbz files or
+// folders is a series or library folder, even with a cover.jpg beside its
+// chapters; its loose images are left alone (a chapter is rebuilt flat, so
+// treating it as one would drop its subfolders).
 func isChapterDir(dir string) bool {
 	ents, _ := os.ReadDir(dir)
 	images := false
 	for _, e := range ents {
 		switch {
-		case e.IsDir():
-		case strings.EqualFold(filepath.Ext(e.Name()), ".cbz"):
+		case e.IsDir(), strings.EqualFold(filepath.Ext(e.Name()), ".cbz"):
 			return false
 		case isImage(e.Name()):
 			images = true
@@ -348,8 +349,8 @@ func openChapter(path string, isDir bool) (entries []entry, release func() error
 			if err != nil {
 				return nil, nil, err
 			}
-			if info.IsDir() {
-				continue
+			if info.IsDir() { // never rebuild (and so delete) a folder we can't copy whole
+				return nil, nil, fmt.Errorf("%s: has a subfolder (%s)", filepath.Base(path), e.Name())
 			}
 			p := filepath.Join(path, e.Name())
 			entries = append(entries, entry{e.Name(), info.Size(), func() ([]byte, error) { return os.ReadFile(p) }})

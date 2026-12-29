@@ -223,3 +223,16 @@ func TestFindChaptersSeriesFolder(t *testing.T) {
 		t.Fatalf("found %v, want %v", got, want)
 	}
 }
+
+// A folder with images and a subfolder is searched, not rebuilt as one chapter
+// (which would drop the subfolder).
+func TestFindChaptersSkipsFolderWithSubfolders(t *testing.T) {
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	os.WriteFile(filepath.Join(dir, "01.jpg"), []byte("x"), 0o644)
+	os.MkdirAll(filepath.Join(dir, "extras"), 0o755)
+	os.WriteFile(filepath.Join(dir, "extras", "notes.txt"), []byte("x"), 0o644)
+	got, err := findChapters([]string{dir}, false)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("found %v %v, want nothing", got, err)
+	}
+}
