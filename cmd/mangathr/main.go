@@ -86,7 +86,20 @@ func load() (*core.App, error) {
 	if level == "" {
 		level = cfg.LogLevel
 	}
-	setLogLevel(level)
+	if err := setLogLevel(level); err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(configPath()); errors.Is(err, os.ErrNotExist) {
+		// A path that was set explicitly but is missing (e.g. a mis-mounted /config) is likely a mistake.
+		log := slog.Info
+		if global.config != "" || os.Getenv("MANGATHR_CONFIG") != "" {
+			log = slog.Warn
+		}
+		log("config file not found, using defaults", "path", configPath())
+	}
+	for _, k := range cfg.Skipped {
+		slog.Debug("ignoring env var: not a config key", "var", "MANGATHR_"+k)
+	}
 
 	var out io.Writer = os.Stdout
 	if global.json {
@@ -95,14 +108,20 @@ func load() (*core.App, error) {
 	return core.New(cfg, out)
 }
 
-func setLogLevel(s string) {
+func setLogLevel(s string) error {
+	s = strings.ToLower(s)
+	if s == "off" {
+		slog.SetDefault(slog.New(slog.DiscardHandler))
+		return nil
+	}
 	levels := map[string]slog.Level{"debug": slog.LevelDebug, "info": slog.LevelInfo,
-		"warn": slog.LevelWarn, "error": slog.LevelError, "off": slog.LevelError + 100}
-	l, ok := levels[strings.ToLower(s)]
+		"warn": slog.LevelWarn, "error": slog.LevelError}
+	l, ok := levels[s]
 	if !ok {
-		l = slog.LevelWarn
+		return fmt.Errorf("log level %q is not one of debug, info, warn, error, off", s)
 	}
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: l})))
+	return nil
 }
 
 // withApp wraps a command body with app setup/teardown.

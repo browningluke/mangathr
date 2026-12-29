@@ -51,6 +51,10 @@ func Open(ctx context.Context, cfg config.Database) (*Store, error) {
 		if err := os.MkdirAll(filepath.Dir(cfg.SQLite.Path), 0o755); err != nil {
 			return nil, err
 		}
+		if _, err := os.Stat(cfg.SQLite.Path); errors.Is(err, os.ErrNotExist) {
+			// A wrong path silently starts over (re-downloading everything), so say so.
+			slog.Warn("creating new database", "path", cfg.SQLite.Path)
+		}
 		d = dialect.SQLite
 		db, err = sql.Open("sqlite", "file:"+cfg.SQLite.Path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
 		if err != nil {
@@ -142,9 +146,12 @@ func (s *Store) Lock(ctx context.Context) error {
 
 const pgLockKey = 0x6d616e67 // "mang"
 
+// pgDSN quotes each value so spaces and quotes in e.g. the password survive.
+// Opts is passed through as written ("key=value ...").
 func pgDSN(p config.Postgres, db string) string {
-	return fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s %s",
-		p.Host, p.Port, p.User, p.Password, db, p.SSLMode, p.Opts)
+	q := strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace
+	return fmt.Sprintf("host='%s' port=%d user='%s' password='%s' dbname='%s' sslmode='%s' %s",
+		q(p.Host), p.Port, q(p.User), q(p.Password), q(db), q(p.SSLMode), p.Opts)
 }
 
 func createDatabase(ctx context.Context, p config.Postgres) error {

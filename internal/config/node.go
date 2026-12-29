@@ -68,6 +68,14 @@ func canon(n *yaml.Node, t reflect.Type) {
 		for _, c := range n.Content {
 			canon(c, t.Elem())
 		}
+	case t.Kind() == reflect.Slice && n.Kind == yaml.ScalarNode && strings.HasPrefix(n.Value, "["):
+		// A list from env or --set ("[en, fr]"). Only parsed where a list is
+		// expected, so a password starting with '[' stays a string.
+		var doc yaml.Node
+		if yaml.Unmarshal([]byte(n.Value), &doc) == nil && len(doc.Content) > 0 {
+			*n = *doc.Content[0]
+			canon(n, t)
+		}
 	}
 }
 
@@ -93,17 +101,10 @@ func tagName(f reflect.StructField) string {
 }
 
 // Set assigns value at the dotted path in mapping node root, creating
-// intermediate mappings. Existing keys match case-insensitively. A value
-// starting with '[' is parsed as a YAML flow sequence ("[en, fr]").
+// intermediate mappings. Existing keys match case-insensitively. The value is
+// a scalar; Decode parses "[en, fr]" as a list where the field is a list.
 func Set(root *yaml.Node, path, value string) error {
 	val := &yaml.Node{Kind: yaml.ScalarNode, Value: value}
-	if strings.HasPrefix(value, "[") {
-		var doc yaml.Node
-		if err := yaml.Unmarshal([]byte(value), &doc); err != nil {
-			return err
-		}
-		val = doc.Content[0]
-	}
 
 	n := root
 	keys := strings.Split(path, ".")
@@ -139,19 +140,25 @@ func (c *Config) Redacted() ([]byte, error) {
 	if err := n.Encode(c); err != nil {
 		return nil, err
 	}
-	redact(&n)
+	redact(&n, false, c.secret)
 	return yaml.Marshal(&n)
 }
 
-func redact(n *yaml.Node) {
+// redact masks secret-looking values under n, and every value under all
+// (hook headers and env, postgres opts can each carry credentials) and every
+// value that came from a ${VAR}.
+func redact(n *yaml.Node, all bool, secret map[string]bool) {
 	for i, c := range n.Content {
-		if n.Kind == yaml.MappingNode && i%2 == 1 && c.Kind == yaml.ScalarNode && c.Value != "" {
+		sub := all
+		if n.Kind == yaml.MappingNode && i%2 == 1 {
 			k := strings.ToLower(n.Content[i-1].Value)
-			if strings.Contains(k, "password") || strings.Contains(k, "secret") ||
-				strings.Contains(k, "token") || strings.Contains(k, "url") {
-				c.Value, c.Tag, c.Style = "****", "!!str", 0
-			}
+			sub = all || k == "headers" || k == "env" || k == "opts" ||
+				strings.Contains(k, "password") || strings.Contains(k, "secret") ||
+				strings.Contains(k, "token") || strings.Contains(k, "url")
 		}
-		redact(c)
+		if (sub || secret[c.Value]) && c.Kind == yaml.ScalarNode && c.Value != "" && (n.Kind != yaml.MappingNode || i%2 == 1) {
+			c.Value, c.Tag, c.Style = "****", "!!str", 0
+		}
+		redact(c, sub, secret)
 	}
 }

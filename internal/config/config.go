@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -25,6 +26,11 @@ type Config struct {
 	// Plugin sections, decoded by their owners via Decode.
 	Sources map[string]yaml.Node `yaml:"sources"`
 	Hooks   []yaml.Node          `yaml:"hooks"`
+
+	// Skipped lists MANGATHR_* env vars (without the prefix) that aren't config keys.
+	Skipped []string `yaml:"-"`
+
+	secret map[string]bool // values that came from ${VAR}; masked by Redacted
 }
 
 type Database struct {
@@ -131,24 +137,96 @@ func Default() Config {
 	return c
 }
 
-// sections are Config's top-level keys, lowercased: the only env vars Load applies.
-var sections = func() []string {
-	t := reflect.TypeFor[Config]()
-	out := make([]string, t.NumField())
-	for i := range out {
-		out[i] = strings.ToLower(t.Field(i).Tag.Get("yaml"))
+// known reports whether the lowercased key path names a field of t. Anything
+// under a plugin section (a yaml.Node) counts: its owner validates it.
+func known(t reflect.Type, keys []string) bool {
+	for _, k := range keys {
+		switch {
+		case t == nodeType:
+			return true
+		case t.Kind() == reflect.Map:
+			t = t.Elem()
+		case t.Kind() == reflect.Struct:
+			fields := map[string]reflect.StructField{}
+			collect(t, fields)
+			f, ok := fields[k]
+			if !ok {
+				return false
+			}
+			t = f.Type
+		default:
+			return false
+		}
 	}
-	return out
-}()
+	return true
+}
 
-// Load reads path (missing file = defaults), applies env (MANGATHR_* entries of
-// environ) and then sets ("a.b=c"), decodes onto Default() and validates.
+var envRef = regexp.MustCompile(`\$?\$\{(\w+)\}`)
+
+// expandEnv replaces ${VAR} in the scalar values under n with VAR from env;
+// $${VAR} is a literal ${VAR}. An unset VAR is an error, so a missing Secret
+// doesn't become an empty value. The args and env of exec hooks are left for
+// the shell. Every value that took a variable is added to secret.
+func expandEnv(n *yaml.Node, env map[string]string, secret map[string]bool) error {
+	var errs []error
+	if n.Kind == yaml.ScalarNode && strings.Contains(n.Value, "${") {
+		took := false
+		n.Value = envRef.ReplaceAllStringFunc(n.Value, func(m string) string {
+			if strings.HasPrefix(m, "$$") {
+				return m[1:]
+			}
+			v, ok := env[m[2:len(m)-1]]
+			if !ok {
+				errs = append(errs, fmt.Errorf("%s is not set (line %d)", m, n.Line))
+			}
+			took = true
+			return v
+		})
+		if took {
+			secret[n.Value] = true
+			// Unquoted and now a number or bool (port: ${PORT}): retag so it decodes
+			// as one. Anything else keeps !!str, so "[x: y" stays a string.
+			var v any
+			if n.Style == 0 && yaml.Unmarshal([]byte(n.Value), &v) == nil {
+				switch v.(type) {
+				case int, float64, bool:
+					n.Tag = ""
+				}
+			}
+		}
+	}
+	exec := false
+	for i := 0; n.Kind == yaml.MappingNode && i+1 < len(n.Content); i += 2 {
+		exec = exec || strings.EqualFold(n.Content[i].Value, "type") && n.Content[i+1].Value == "exec"
+	}
+	for i, c := range n.Content {
+		if exec && i%2 == 1 && (strings.EqualFold(n.Content[i-1].Value, "args") || strings.EqualFold(n.Content[i-1].Value, "env")) {
+			continue
+		}
+		errs = append(errs, expandEnv(c, env, secret))
+	}
+	return errors.Join(errs...)
+}
+
+// Load reads path (missing file = defaults), expands ${VAR} references in it,
+// applies env (MANGATHR_* entries of environ) and then sets ("a.b=c"), decodes
+// onto Default() and validates.
 func Load(path string, sets, environ []string) (*Config, error) {
 	root, err := readNode(path)
 	if err != nil {
 		return nil, err
 	}
+	env := map[string]string{}
+	for _, kv := range environ {
+		k, v, _ := strings.Cut(kv, "=")
+		env[k] = v
+	}
+	secret := map[string]bool{}
+	if err := expandEnv(root, env, secret); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 
+	var skipped []string
 	for _, kv := range environ {
 		k, v, _ := strings.Cut(kv, "=")
 		rest, ok := strings.CutPrefix(k, "MANGATHR_")
@@ -157,11 +235,14 @@ func Load(path string, sets, environ []string) (*Config, error) {
 			continue
 		case rest == "DATA":
 			k = "download.path"
+		case rest == "LOG_LEVEL":
+			k = "logLevel"
 		default:
 			k = strings.ToLower(strings.ReplaceAll(rest, "_", "."))
-			// Not ours: e.g. Kubernetes service links for a "mangathr-postgresql"
-			// Service (MANGATHR_POSTGRESQL_PORT=tcp://…).
-			if !slices.Contains(sections, strings.SplitN(k, ".", 2)[0]) {
+			// Not a config key: e.g. Kubernetes service links for a "mangathr-postgresql"
+			// Service (MANGATHR_POSTGRESQL_PORT=tcp://…), or list entries such as hooks.
+			if !known(reflect.TypeFor[Config](), strings.Split(k, ".")) {
+				skipped = append(skipped, rest)
 				continue
 			}
 		}
@@ -187,6 +268,18 @@ func Load(path string, sets, environ []string) (*Config, error) {
 		}
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	c.Skipped = skipped
+	c.secret = secret
+	// Source names are matched case-insensitively, like every other key.
+	srcs := map[string]yaml.Node{}
+	for k, v := range c.Sources {
+		l := strings.ToLower(k)
+		if _, dup := srcs[l]; dup {
+			return nil, fmt.Errorf("%s: sources.%s: set twice", path, l)
+		}
+		srcs[l] = v
+	}
+	c.Sources = srcs
 	c.Database.SQLite.Path = expand(c.Database.SQLite.Path)
 	c.Download.Path = expand(c.Download.Path)
 	if c.Download.UpdatePath == "" {

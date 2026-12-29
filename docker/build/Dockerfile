@@ -26,6 +26,7 @@ FROM alpine:3.23 AS jxl
 RUN apk add --no-cache libjxl-tools ca-certificates tzdata
 COPY --from=build /app/bin/mangathr /mangathr
 
+# These override download.path / database.sqlite.path in the config file.
 ENV MANGATHR_CONFIG=/config/config \
     MANGATHR_DATA=/data \
     MANGATHR_DATABASE_SQLITE_PATH=/config/db.sqlite
@@ -37,6 +38,7 @@ FROM gcr.io/distroless/static-debian12 AS mini
 
 COPY --from=build /app/bin/mangathr /mangathr
 
+# These override download.path / database.sqlite.path in the config file.
 ENV MANGATHR_CONFIG=/config/config \
     MANGATHR_DATA=/data \
     MANGATHR_DATABASE_SQLITE_PATH=/config/db.sqlite

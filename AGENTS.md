@@ -28,8 +28,9 @@ cmd/mangathr/       Cobra commands, one file per area. Thin: flags → prompts (
 internal/
   core/             All behaviour: Download, Track, Untrack, Tracked, Update, Sync, Convert (backlog). App holds config,
                     source instances, downloader, hook dispatcher and a lazily opened store.
-  config/           Load(path, sets, environ): YAML → env (MANGATHR_*) → --set, on one yaml.Node tree.
-                    Env vars outside Config's top-level sections are skipped (k8s service links).
+  config/           Load(path, sets, environ): YAML (${VAR} expanded, except exec hook args/env) → env (MANGATHR_*)
+                    → --set, on one yaml.Node tree. Env vars that don't name a real key path are skipped (k8s service
+                    links); lists can't be set. Values that came from ${VAR} are masked by Redacted.
                     Decode() matches keys case-insensitively and rejects unknown keys.
   source/           Source/Trackable/Connection interfaces, registry, shared chapter helpers
                     (FilterGroups, Unseen, Select, SortKey, Label).
