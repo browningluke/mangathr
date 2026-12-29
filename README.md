@@ -19,6 +19,10 @@ $ mangathrv2 <COMMAND> -s SOURCE QUERY
 - [Metadata Agents](#metadata-agents)
 - [Branch status](#branch-status)
 
+## ⚠️ Legacy branch
+
+This branch (`v1`) is legacy and deprecated, and will not receive any further updates. It has been superseded by [v3](https://github.com/browningluke/mangathr/tree/v3).
+
 ## Installation
 
 ### Go install
