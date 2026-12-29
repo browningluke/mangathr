@@ -111,9 +111,10 @@ func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, o Conver
 	return out, nil
 }
 
-// renameConverted appends tag to the chapter's name (before .cbz), and to the
-// name of its external metadata file if there is one. Returns the new path, or
-// "" when the name already ends with tag. Never overwrites.
+// renameConverted appends tag to the chapter's name (before .cbz; see
+// download.Tagged), and to the name of its external metadata file if there is
+// one. Returns the new path, or "" when the name already has tag (see
+// download.HasTag). Never overwrites.
 func (a *App) renameConverted(path, tag string, dryRun bool) (string, error) {
 	dir, base := filepath.Split(path)
 	ext := ""
@@ -121,10 +122,10 @@ func (a *App) renameConverted(path, tag string, dryRun bool) (string, error) {
 		ext = filepath.Ext(base)
 	}
 	stem := strings.TrimSuffix(base, ext)
-	if strings.HasSuffix(stem, tag) {
+	if download.HasTag(stem, tag) {
 		return "", nil
 	}
-	newStem := download.Clean(stem + tag)
+	newStem := download.Tagged(stem, tag)
 	to := filepath.Join(dir, newStem+ext)
 	if _, err := os.Lstat(to); err == nil {
 		return "", fmt.Errorf("rename: %s already exists", filepath.Base(to))

@@ -192,3 +192,26 @@ func TestConvertFailureFailsChapter(t *testing.T) {
 		t.Fatalf("left behind: %v", entries)
 	}
 }
+
+// A chapter renamed by convert --rename (block after the " [id]" suffix, long
+// stems shortened) is found, and recognised as tagged.
+func TestExistingRenamed(t *testing.T) {
+	d, pages, j := setup(t, nil)
+	d.conv = fakeEncoder(`exit 1`)
+	j.Template = "{num:3}{title: - <.>}{converted: (<.>)}"
+	j.Chapter.Title = strings.Repeat("x", 250)
+	j.Suffix = " [abc]"
+	stem := j.name("")
+	renamed := Tagged(stem, " (jxl)")
+	if !strings.HasSuffix(renamed, " (jxl)") || len(renamed) > maxName || !HasTag(renamed, " (jxl)") {
+		t.Fatalf("Tagged = %q", renamed)
+	}
+	if !HasTag("001 (jxl) [abc]", " (jxl)") || HasTag(stem, " (jxl)") {
+		t.Fatal("HasTag")
+	}
+	os.MkdirAll(j.Dir, 0o755)
+	os.WriteFile(filepath.Join(j.Dir, renamed+".cbz"), nil, 0o644)
+	if _, _, err := d.Chapter(context.Background(), pages, j, nil); !errors.Is(err, ErrExists) {
+		t.Fatalf("renamed chapter not recognised: %v", err)
+	}
+}
