@@ -197,6 +197,7 @@ func listCmd() *cobra.Command {
 				}
 				return printJSON(out)
 			}
+			// DIR only shows folders that differ from the title; --json has the full rows.
 			rows := make([][]string, len(ms))
 			for i, m := range ms {
 				var groups []string
@@ -206,9 +207,13 @@ func listCmd() *cobra.Command {
 				for _, g := range m.ExcludedGroups {
 					groups = append(groups, "-"+g)
 				}
-				rows[i] = []string{m.Source, m.Title, m.Mapping, strconv.Itoa(counts[m.ID]), strings.Join(groups, " ")}
+				dir := m.Mapping
+				if dir == download.Clean(m.Title) {
+					dir = ""
+				}
+				rows[i] = []string{m.Source, strconv.Itoa(counts[m.ID]), m.Title, dir, strings.Join(groups, " ")}
 			}
-			ui.Table(os.Stdout, []string{"SOURCE", "TITLE", "DIR", "CHAPTERS", "GROUPS"}, rows)
+			ui.Table(os.Stdout, []string{"SOURCE", "SEEN", "TITLE", "DIR", "GROUPS"}, rows)
 			return nil
 		}),
 	}
