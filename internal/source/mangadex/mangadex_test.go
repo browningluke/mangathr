@@ -14,7 +14,10 @@ import (
 	"github.com/browningluke/mangathr/v3/internal/source"
 )
 
-const mangaID = "f9c33607-9180-4ba6-b85c-e4b5faee7192"
+const (
+	mangaID   = "f9c33607-9180-4ba6-b85c-e4b5faee7192"
+	chapterID = "a0b1c2d3-0000-4000-8000-000000000001"
+)
 
 func fake(t *testing.T, cfg string) *MangaDex {
 	t.Helper()
@@ -22,12 +25,18 @@ func fake(t *testing.T, cfg string) *MangaDex {
 		switch {
 		case r.URL.Path == "/manga" && r.URL.Query().Get("title") == "test":
 			fmt.Fprintf(w, `{"data":[{"id":%q,"attributes":{"title":{"ja":"テスト"},"altTitles":[{"en":"Official Test Manga"}]}}]}`, mangaID)
+		case r.URL.Path == "/chapter/"+chapterID:
+			fmt.Fprintf(w, `{"data":{"id":%q,"relationships":[{"id":"g","type":"scanlation_group"},{"id":%q,"type":"manga"}]}}`, chapterID, mangaID)
 		case r.URL.Path == "/manga/"+mangaID:
 			fmt.Fprintf(w, `{"data":{"id":%q,"attributes":{"title":{"en":"Official \"Test\" Manga"}}}}`, mangaID)
 		case strings.HasSuffix(r.URL.Path, "/feed"):
 			q := r.URL.Query()
 			if got := q["translatedLanguage[]"]; strings.Join(got, ",") != "en,fr" {
 				t.Errorf("languages not sent: %v", got)
+			}
+			// Configured ratings only filter search; a chosen or synced manga gets every chapter.
+			if got := q["contentRating[]"]; !slices.Contains(got, "pornographic") {
+				t.Errorf("feed filtered by rating: %v", got)
 			}
 			if q.Get("includeFuturePublishAt") != "0" || q.Get("includeEmptyPages") != "0" || q.Get("includeExternalUrl") != "0" {
 				t.Errorf("undownloadable chapters not excluded: %v", q)
@@ -74,6 +83,10 @@ func TestSearchLookupChaptersPages(t *testing.T) {
 	res, err = m.Search(ctx, "https://mangadex.org/title/"+mangaID+"/official-test-manga")
 	if err != nil || len(res) != 1 || res[0].Title != `Official "Test" Manga` {
 		t.Fatalf("search by url: %+v %v", res, err)
+	}
+	// A chapter URL resolves to its manga.
+	if res, err := m.Search(ctx, "https://mangadex.org/chapter/"+chapterID+"/1"); err != nil || len(res) != 1 || res[0].ID != mangaID {
+		t.Fatalf("search by chapter url: %+v %v", res, err)
 	}
 
 	chs, err := m.Chapters(ctx, res[0])

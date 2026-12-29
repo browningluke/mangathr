@@ -60,7 +60,7 @@ func New(n *yaml.Node) (source.Source, error) {
 		return nil, fmt.Errorf("sources.mangadex: %w", err)
 	}
 	for _, r := range c.Ratings {
-		if !slices.Contains([]string{"safe", "suggestive", "erotica", "pornographic"}, r) {
+		if !slices.Contains(allRatings, r) {
 			return nil, fmt.Errorf("sources.mangadex.ratings: unknown rating %q", r)
 		}
 	}
@@ -81,6 +81,9 @@ func New(n *yaml.Node) (source.Source, error) {
 }
 
 func (m *MangaDex) Settings() source.Common { return m.cfg.Common }
+
+// allRatings: the feed defaults to excluding pornographic, so name every rating explicitly.
+var allRatings = []string{"safe", "suggestive", "erotica", "pornographic"}
 
 var uuidRe = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
 
@@ -118,6 +121,12 @@ func (d mangaData) manga() source.Manga {
 
 func (m *MangaDex) Search(ctx context.Context, query string) ([]source.Manga, error) {
 	if id := uuidRe.FindString(query); id != "" {
+		if strings.Contains(query, "/chapter/") {
+			var err error
+			if id, err = m.chapterManga(ctx, id); err != nil {
+				return nil, err
+			}
+		}
 		mg, err := m.Lookup(ctx, id)
 		if err != nil {
 			return nil, err
@@ -135,6 +144,22 @@ func (m *MangaDex) Search(ctx context.Context, query string) ([]source.Manga, er
 		out[i] = d.manga()
 	}
 	return out, nil
+}
+
+// chapterManga returns the ID of the manga a chapter belongs to.
+func (m *MangaDex) chapterManga(ctx context.Context, id string) (string, error) {
+	var res struct {
+		Data struct{ Relationships []struct{ ID, Type string } }
+	}
+	if err := m.http.JSON(ctx, m.api+"/chapter/"+url.PathEscape(id), &res); err != nil {
+		return "", err
+	}
+	for _, r := range res.Data.Relationships {
+		if r.Type == "manga" {
+			return r.ID, nil
+		}
+	}
+	return "", fmt.Errorf("mangadex: chapter %s has no manga", id)
 }
 
 func (m *MangaDex) Lookup(ctx context.Context, id string) (source.Manga, error) {
@@ -174,7 +199,8 @@ func (m *MangaDex) Chapters(ctx context.Context, mg source.Manga) ([]source.Chap
 		"includeFuturePublishAt": {"0"},
 	}
 	q["translatedLanguage[]"] = m.cfg.Languages
-	q["contentRating[]"] = m.cfg.Ratings
+	// ratings only filter search: a manga picked by ID, URL or sync gets its chapters whatever its rating.
+	q["contentRating[]"] = allRatings
 
 	var out []source.Chapter
 	for offset := 0; ; offset += limit {

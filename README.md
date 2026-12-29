@@ -153,13 +153,13 @@ Every source accepts `template` (overrides `download.template`) and `groups: {in
 
 ### MangaDex
 
-Queries can be a title, a manga URL or a UUID.
+Queries can be a title, a manga or chapter URL, or a manga UUID. `ratings` filters title searches only: a manga you pick by URL or UUID, or that `sync` tracks, gets all its chapters whatever its rating.
 
 ```yaml
 sources:
   mangadex:
     languages: [en]
-    ratings: [safe, suggestive, erotica]   # + pornographic
+    ratings: [safe, suggestive, erotica]   # + pornographic; title search only
     dataSaver: false
     account:                    # for `mangathr sync`
       clientId: ""              # personal API client: https://mangadex.org/settings (API Clients)
