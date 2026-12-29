@@ -8,16 +8,14 @@ BINNAME      ?= mangathr
 PKG         := ./cmd/mangathr
 LDFLAGS     := -w -s
 
-# Rebuild the binary if any of these files change
-SRC := $(shell find . -type f -name '*.go' -print) go.mod go.sum
-
 SHELL      = /usr/bin/env sh
 
-# git
-GIT_COMMIT = $(shell git rev-parse HEAD 2>/dev/null)
-GIT_SHA    = $(shell git rev-parse --short HEAD 2>/dev/null)
+# git (COMMIT can be passed in where there's no .git, e.g. the Docker build)
+COMMIT    ?= $(shell git rev-parse --short HEAD 2>/dev/null)
 GIT_TAG    = $(shell git describe --tags --abbrev=0 --exact-match 2>/dev/null)
-LDFLAGS   += -X main.commit=${GIT_SHA}
+ifneq ($(COMMIT),)
+	LDFLAGS += -X main.commit=${COMMIT}
+endif
 
 ifdef VERSION
 	BINARY_VERSION = $(VERSION)
@@ -41,12 +39,10 @@ deps:
 	go mod verify
 
 
-# build
+# build (always runs; the Go build cache makes no-op rebuilds cheap)
 
 .PHONY: build
-build: $(BINDIR)/$(BINNAME)
-
-$(BINDIR)/$(BINNAME): $(SRC)
+build:
 	CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o '$(BINDIR)'/$(BINNAME) $(PKG)
 
 # test
@@ -66,7 +62,6 @@ install: build
 # Release
 
 # Build for all platforms
-cross-build: LDFLAGS += -extldflags "-static"
 cross-build: $(PLATFORMS)
 	@echo "Build complete for all platforms."
 
@@ -95,9 +90,3 @@ dist:
 .PHONY: clean
 clean:
 	@rm -rf '$(BINDIR)' ./dist
-
-.PHONY: info
-info:
-	@echo "Version:           ${VERSION}"
-	@echo "Git Tag:           ${GIT_TAG}"
-	@echo "Git Commit:        ${GIT_COMMIT}"

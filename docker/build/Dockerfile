@@ -8,7 +8,7 @@ FROM golang:1.24-alpine AS build
 WORKDIR /app
 
 # Add build dependencies
-RUN apk add make git
+RUN apk add make
 
 # Install go dependencies separately
 # Allows for docker layer caching
@@ -17,8 +17,8 @@ RUN make deps
 
 # Build the package
 COPY . .
-ARG VERSION
-RUN make build VERSION=${VERSION}
+ARG VERSION COMMIT
+RUN make build VERSION=${VERSION} COMMIT=${COMMIT}
 
 ## jxl: Alpine with libjxl-tools. Conversion stays off until download.convert.command is set.
 FROM alpine:3.23 AS jxl

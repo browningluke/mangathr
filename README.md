@@ -38,7 +38,7 @@ Pre-built binaries for common UNIX OS/arch combinations are on the [releases](ht
 
 `latest`, `mini` and `jxl` only move when a version is released. Branch builds are tagged `<branch>`, `<branch>-mini` and `<branch>-jxl`, so pre-release v3 images are `v3` / `v3-jxl`.
 
-To build from source: `docker build -f docker/build/Dockerfile .` (mini), or add `--target jxl`.
+To build from source: `docker build -f docker/build/Dockerfile .` (mini), or add `--target jxl`. Add `--build-arg COMMIT=$(git rev-parse --short HEAD)` to stamp the commit in `--version`.
 
 **From source**: `make build` (binary in `./bin`), `make test`.
 

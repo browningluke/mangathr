@@ -12,9 +12,9 @@ make clean
 
 The module targets **Go 1.24** (the Dockerfile and CI pin it). When adding dependencies, pin versions whose `go.mod` declares ≤ 1.24 (e.g. `GOTOOLCHAIN=go1.24.0 go get …`), or `go get` will raise the module's Go version.
 
-Docker: `docker/build/Dockerfile` has one Go build stage and two image targets: `mini` (distroless, default/last stage) and `jxl` (alpine + libjxl-tools). `.github/workflows/docker-publish.yml` builds both as a matrix. `latest`/`mini`/`jxl` move only on release tags; branches publish `<branch>[-variant]`, and every build also gets `sha-<short>[-variant]`. A new variant means a new stage plus a matrix entry, and the README tag table.
+Docker: `docker/build/Dockerfile` has one Go build stage and two image targets: `mini` (distroless, default/last stage) and `jxl` (alpine + libjxl-tools). `.github/workflows/docker-publish.yml` builds both as a matrix, after `test.yml` (`make test`, also run on every branch push and PR) passes. `latest`/`mini`/`jxl` move only on release tags; branches publish `<branch>[-variant]`, and every build also gets `sha-<short>[-variant]`. A new variant means a new stage plus a matrix entry, and the README tag table.
 
-Version info is injected with `-ldflags "-X main.version=… -X main.commit=…"`.
+Version info is injected with `-ldflags "-X main.version=… -X main.commit=…"` (`make build VERSION=… COMMIT=…`). `.dockerignore` keeps `.git` out of the Docker build, so the workflow passes both as build args. Locally, add `--build-arg COMMIT=$(git rev-parse --short HEAD)` or the image reports commit `none`.
 
 ## Regenerating code
 

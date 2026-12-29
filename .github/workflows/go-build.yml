@@ -6,12 +6,6 @@ on:
   workflow_dispatch:
   push:
     tags: [ 'v*.*.*' ]   # Publish semver tags as releases.
-    paths-ignore:
-      - "docs/**"
-      - ".github/**"
-      - ".idea/**"
-      - "*.md"
-      - ".gitignore"
 
 jobs:
   build:
