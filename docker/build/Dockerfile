@@ -3,7 +3,7 @@
 #   docker build --target jxl  -f docker/build/Dockerfile .   # + cjxl/djxl for download.convert (opt-in)
 
 ## Build
-FROM golang:1.24-alpine AS build
+FROM golang:1.27-alpine AS build
 
 WORKDIR /app
 

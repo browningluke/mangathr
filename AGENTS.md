@@ -10,7 +10,7 @@ make cross-build VERSION=v3.0.0    # dist/<os>-<arch>/ for darwin/linux × arm64
 make clean
 ```
 
-The module targets **Go 1.24** (the Dockerfile and CI pin it). When adding dependencies, pin versions whose `go.mod` declares ≤ 1.24 (e.g. `GOTOOLCHAIN=go1.24.0 go get …`), or `go get` will raise the module's Go version.
+The module's minimum is **Go 1.26** (the patched `golang.org/x` packages need it); the Dockerfile and CI build with **Go 1.27**. Keep both on Go versions that still get security fixes. When adding dependencies, prefer versions whose `go.mod` declares ≤ 1.26, or `go get` will raise the module's Go version.
 
 Docker: `docker/build/Dockerfile` has one Go build stage and two image targets: `mini` (distroless, default/last stage) and `jxl` (alpine + libjxl-tools). `.github/workflows/docker-publish.yml` builds both as a matrix, after `test.yml` (`make test`, also run on every branch push and PR) passes. `latest`/`mini`/`jxl` move only on release tags; branches publish `<branch>[-variant]`, and every build also gets `sha-<short>[-variant]`. A new variant means a new stage plus a matrix entry, and the README tag table.
 
