@@ -236,3 +236,24 @@ func TestFindChaptersSkipsFolderWithSubfolders(t *testing.T) {
 		t.Fatalf("found %v %v, want nothing", got, err)
 	}
 }
+
+// A run killed between swap's two renames leaves only 002.old and 002.part;
+// the next run puts the original back and converts it.
+func TestConvertRecoversInterruptedSwap(t *testing.T) {
+	root, _ := filepath.EvalSymlinks(t.TempDir())
+	ch := filepath.Join(root, "002")
+	os.MkdirAll(ch+".old", 0o755)
+	os.WriteFile(filepath.Join(ch+".old", "01.png"), []byte("pngpngpng"), 0o644)
+	os.MkdirAll(ch+".part", 0o755)
+	a, _ := newApp(t, "  []", encoder(halve)...)
+	rs, err := a.Convert(context.Background(), io.Discard, []string{root}, ConvertOpts{})
+	if err != nil || len(rs) != 1 || rs[0].Path != ch || rs[0].Err != "" {
+		t.Fatalf("%+v %v", rs, err)
+	}
+	if ents, _ := os.ReadDir(root); len(ents) != 1 || ents[0].Name() != "002" {
+		t.Fatalf("left behind: %v", ents)
+	}
+	if _, err := os.Stat(filepath.Join(ch, "01.jxl")); err != nil {
+		t.Fatal(err)
+	}
+}

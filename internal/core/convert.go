@@ -147,7 +147,8 @@ func (a *App) renameConverted(path, tag string, dryRun bool) (string, error) {
 }
 
 // findChapters returns the cbz files and chapter directories (see isChapterDir)
-// under paths. Each path is resolved first. Symlinks
+// under paths. A chapter directory stranded as <name>.old by an interrupted
+// swap is renamed back first, even on dry run. Each path is resolved first. Symlinks
 // met while walking are skipped, or with follow, resolved: folders are walked
 // once each (so cycles end) and chapters are returned by their real path, once.
 func findChapters(paths []string, follow bool) ([]string, error) {
@@ -171,7 +172,24 @@ func findChapters(paths []string, follow bool) ([]string, error) {
 			if err != nil {
 				return err
 			}
+			add := func(p string) {
+				if !found[p] {
+					found[p] = true
+					out = append(out, p)
+				}
+			}
 			if n := d.Name(); strings.HasSuffix(n, ".part") || strings.HasSuffix(n, ".old") {
+				if orig := strings.TrimSuffix(p, ".old"); d.IsDir() && orig != p {
+					if _, err := os.Lstat(orig); errors.Is(err, fs.ErrNotExist) {
+						// A run was killed mid-swap: put the original back (its .part is redone).
+						if err := os.Rename(p, orig); err != nil {
+							return err
+						}
+						if isChapterDir(orig) {
+							add(orig)
+						}
+					}
+				}
 				return skip(d)
 			}
 			if d.Type()&fs.ModeSymlink != 0 {
@@ -183,20 +201,14 @@ func findChapters(paths []string, follow bool) ([]string, error) {
 				}
 				return nil
 			}
-			add := func() {
-				if !found[p] {
-					found[p] = true
-					out = append(out, p)
-				}
-			}
 			if !d.IsDir() {
 				if strings.EqualFold(filepath.Ext(p), ".cbz") {
-					add()
+					add(p)
 				}
 				return nil
 			}
 			if isChapterDir(p) {
-				add()
+				add(p)
 				return fs.SkipDir
 			}
 			return nil
