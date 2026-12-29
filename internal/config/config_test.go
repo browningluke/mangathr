@@ -140,17 +140,6 @@ func TestSourceKeysLowercased(t *testing.T) {
 	}
 }
 
-func TestFileWinsOverImageDefaults(t *testing.T) {
-	p := write(t, "download: {path: /from/file}\n")
-	c, err := Load(p, nil, []string{"MANGATHR_DATA=/data", "MANGATHR_CONFIG=" + p})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.Download.Path != "/from/file" || c.Database.SQLite.Path != filepath.Join(filepath.Dir(p), "db.sqlite") {
-		t.Fatalf("paths: %q %q", c.Download.Path, c.Database.SQLite.Path)
-	}
-}
-
 func TestEnvReferences(t *testing.T) {
 	p := write(t, "hooks:\n  - type: discord\n    webhookURL: https://x/${HOOK_ID}/go\n")
 	c, err := Load(p, nil, []string{"HOOK_ID=42"})
@@ -165,6 +154,42 @@ func TestEnvReferences(t *testing.T) {
 	}
 	if _, err := Load(p, nil, nil); err == nil || !strings.Contains(err.Error(), "${HOOK_ID}") {
 		t.Fatalf("unset var: %v", err)
+	}
+}
+
+func TestEnvReferencesExecEscapeAndRedact(t *testing.T) {
+	p := write(t, `
+hooks:
+  - type: exec
+    command: sh
+    args: ["-c", "echo ${DEST}"]
+    env: {OUT: "${DEST}"}
+  - type: webhook
+    url: https://x
+    body: '{"token": "${TOKEN}", "lit": "$${TOKEN}"}'
+`)
+	c, err := Load(p, nil, []string{"TOKEN=tok123"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ex struct {
+		Args []string          `yaml:"args"`
+		Env  map[string]string `yaml:"env"`
+	}
+	var wh struct {
+		Body string `yaml:"body"`
+	}
+	c.Hooks[0].Decode(&ex)
+	c.Hooks[1].Decode(&wh)
+	if ex.Args[1] != "echo ${DEST}" || ex.Env["OUT"] != "${DEST}" {
+		t.Fatalf("exec expanded: %+v", ex)
+	}
+	if wh.Body != `{"token": "tok123", "lit": "${TOKEN}"}` {
+		t.Fatalf("body: %s", wh.Body)
+	}
+	b, err := c.Redacted()
+	if err != nil || strings.Contains(string(b), "tok123") {
+		t.Fatalf("expanded value shown:\n%s %v", b, err)
 	}
 }
 

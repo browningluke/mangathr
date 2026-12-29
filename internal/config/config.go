@@ -29,6 +29,8 @@ type Config struct {
 
 	// Skipped lists MANGATHR_* env vars (without the prefix) that aren't config keys.
 	Skipped []string `yaml:"-"`
+
+	secret map[string]bool // values that came from ${VAR}; masked by Redacted
 }
 
 type Database struct {
@@ -106,8 +108,9 @@ func Default() Config {
 	var c Config
 	c.LogLevel = "warn"
 
-	c.Database.Driver = "sqlite" // SQLite.Path defaults to beside the config file; see Load
+	c.Database.Driver = "sqlite"
 	c.Database.AutoMigrate = true
+	c.Database.SQLite.Path = filepath.Join(Dir(), "db.sqlite")
 	c.Database.Postgres = Postgres{
 		Host: "127.0.0.1", Port: 5432, User: "mangathr", DBName: "mangathr",
 		SSLMode: "disable", CreateDatabase: true,
@@ -158,23 +161,40 @@ func known(t reflect.Type, keys []string) bool {
 	return true
 }
 
-var envRef = regexp.MustCompile(`\$\{(\w+)\}`)
+var envRef = regexp.MustCompile(`\$?\$\{(\w+)\}`)
 
-// expandEnv replaces ${VAR} in the scalar values under n with VAR from env.
-// An unset VAR is an error, so a missing Secret doesn't become an empty value.
-func expandEnv(n *yaml.Node, env map[string]string) error {
+// expandEnv replaces ${VAR} in the scalar values under n with VAR from env;
+// $${VAR} is a literal ${VAR}. An unset VAR is an error, so a missing Secret
+// doesn't become an empty value. The args and env of exec hooks are left for
+// the shell. Every value that took a variable is added to secret.
+func expandEnv(n *yaml.Node, env map[string]string, secret map[string]bool) error {
 	var errs []error
-	if n.Kind == yaml.ScalarNode {
+	if n.Kind == yaml.ScalarNode && strings.Contains(n.Value, "${") {
+		took := false
 		n.Value = envRef.ReplaceAllStringFunc(n.Value, func(m string) string {
+			if strings.HasPrefix(m, "$$") {
+				return m[1:]
+			}
 			v, ok := env[m[2:len(m)-1]]
 			if !ok {
 				errs = append(errs, fmt.Errorf("%s is not set (line %d)", m, n.Line))
 			}
+			took = true
 			return v
 		})
+		if took {
+			secret[n.Value] = true
+		}
 	}
-	for _, c := range n.Content {
-		errs = append(errs, expandEnv(c, env))
+	exec := false
+	for i := 0; n.Kind == yaml.MappingNode && i+1 < len(n.Content); i += 2 {
+		exec = exec || strings.EqualFold(n.Content[i].Value, "type") && n.Content[i+1].Value == "exec"
+	}
+	for i, c := range n.Content {
+		if exec && i%2 == 1 && (strings.EqualFold(n.Content[i-1].Value, "args") || strings.EqualFold(n.Content[i-1].Value, "env")) {
+			continue
+		}
+		errs = append(errs, expandEnv(c, env, secret))
 	}
 	return errors.Join(errs...)
 }
@@ -192,7 +212,8 @@ func Load(path string, sets, environ []string) (*Config, error) {
 		k, v, _ := strings.Cut(kv, "=")
 		env[k] = v
 	}
-	if err := expandEnv(root, env); err != nil {
+	secret := map[string]bool{}
+	if err := expandEnv(root, env, secret); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 
@@ -201,8 +222,10 @@ func Load(path string, sets, environ []string) (*Config, error) {
 		k, v, _ := strings.Cut(kv, "=")
 		rest, ok := strings.CutPrefix(k, "MANGATHR_")
 		switch {
-		case !ok || rest == "CONFIG" || rest == "DATA":
+		case !ok || rest == "CONFIG":
 			continue
+		case rest == "DATA":
+			k = "download.path"
 		case rest == "LOG_LEVEL":
 			k = "logLevel"
 		default:
@@ -228,21 +251,16 @@ func Load(path string, sets, environ []string) (*Config, error) {
 		}
 	}
 
-	// Path defaults come from where mangathr runs, not from env overrides, so
-	// the file still wins in the Docker image (which sets MANGATHR_CONFIG/DATA).
 	c := Default()
-	c.Database.SQLite.Path = filepath.Join(filepath.Dir(path), "db.sqlite")
-	if d := env["MANGATHR_DATA"]; d != "" {
-		c.Download.Path = d
-	}
 	if err := Decode(root, &c); err != nil {
 		if isV2(root) {
 			err = errors.Join(err, errors.New("this looks like a mangathr v2 config; see MIGRATING.md for the v3 format, "+
-				"or point v3 at a separate file with --config or MANGATHR_CONFIG (and set database.sqlite.path if it's in another folder)"))
+				"or point v3 at a separate file with --config or MANGATHR_CONFIG"))
 		}
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	c.Skipped = skipped
+	c.secret = secret
 	// Source names are matched case-insensitively, like every other key.
 	srcs := map[string]yaml.Node{}
 	for k, v := range c.Sources {

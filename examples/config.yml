@@ -1,7 +1,9 @@
 # mangathr config. Every key is optional; the values shown are the defaults.
 # Any key outside a list (so not hooks) can also be set with --set a.b=c or an env var:
-# MANGATHR_DATABASE_POSTGRES_PASSWORD=... (MANGATHR_CONFIG picks this file.)
-# Values in this file can use ${VAR} to read an env var, e.g. webhookURL: ${DISCORD_WEBHOOK}.
+# MANGATHR_DATABASE_POSTGRES_PASSWORD=... (MANGATHR_DATA sets download.path; MANGATHR_CONFIG picks this file.)
+# The Docker image sets MANGATHR_DATA and MANGATHR_DATABASE_SQLITE_PATH, so there the two paths below are ignored.
+# Values in this file can use ${VAR} to read an env var, e.g. webhookURL: ${DISCORD_WEBHOOK}
+# ($${VAR} for a literal ${VAR}; exec hook args and env are left as written for the shell).
 
 logLevel: warn                 # debug | info | warn | error | off
 
@@ -9,7 +11,7 @@ database:
   driver: sqlite               # sqlite | postgres
   autoMigrate: true            # (sqlite always migrates)
   sqlite:
-    # path: db.sqlite          # default: beside this config file
+    path: ~/.config/mangathr/db.sqlite
   postgres:
     host: 127.0.0.1
     port: 5432
@@ -21,7 +23,7 @@ database:
     createDatabase: true
 
 download:
-  # path: ./mangathr           # `download` writes here (default: $MANGATHR_DATA, else ./mangathr)
+  path: ./mangathr             # `download` writes here
   updatePath: ""               # `update` writes here (empty = path)
   format: cbz                  # cbz | dir
   # Filename template: {var} or {var:prefix<.>suffix}; a block vanishes when var is empty.

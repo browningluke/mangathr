@@ -1,6 +1,6 @@
 # Migrating from v2 to v3
 
-**Your database keeps working.** v3 opens v2 SQLite and Postgres databases as they are. Tracked series, already-downloaded chapters, directory mappings and group filters all carry over, and the one missing column (`excluded_groups`, on very old databases) is added automatically. The default SQLite path is `db.sqlite` beside the config file, which for the default config path is unchanged (`~/.config/mangathr/db.sqlite`). If you point v3 at a config file in another folder (`--config` / `MANGATHR_CONFIG`), set `database.sqlite.path` to keep using your existing database.
+**Your database keeps working.** v3 opens v2 SQLite and Postgres databases as they are. Tracked series, already-downloaded chapters, directory mappings and group filters all carry over, and the one missing column (`excluded_groups`, on very old databases) is added automatically. The default SQLite path is unchanged (`~/.config/mangathr/db.sqlite`).
 
 The CLI and the config file did change. Here's what to update.
 
@@ -72,7 +72,7 @@ Webhook `successCode` now defaults to "any 2xx" rather than exactly 200. `update
 
 ## Docker
 
-The image no longer detects that it's running in a container. It sets `MANGATHR_CONFIG=/config/config` and `MANGATHR_DATA=/data`, and the SQLite database defaults to `db.sqlite` beside the config file, so the paths are the same as before and existing volume mounts keep working. These are defaults: paths set in the config file win. In `docker-compose.yml`, the command stays `update`.
+The image no longer detects that it's running in a container. It sets `MANGATHR_CONFIG=/config/config`, `MANGATHR_DATA=/data` and `MANGATHR_DATABASE_SQLITE_PATH=/config/db.sqlite`, which are the same paths as before, so existing volume mounts keep working. In `docker-compose.yml`, the command stays `update`.
 
 There are now two images: `mini` (what `latest` points to, the same distroless image as before) and `jxl` (adds `cjxl` for page conversion). Until v3 is released, v3 images are only published as `v3`, `v3-mini` and `v3-jxl`, so `latest` keeps serving v2.
 

@@ -51,6 +51,10 @@ func Open(ctx context.Context, cfg config.Database) (*Store, error) {
 		if err := os.MkdirAll(filepath.Dir(cfg.SQLite.Path), 0o755); err != nil {
 			return nil, err
 		}
+		if _, err := os.Stat(cfg.SQLite.Path); errors.Is(err, os.ErrNotExist) {
+			// A wrong path silently starts over (re-downloading everything), so say so.
+			slog.Warn("creating new database", "path", cfg.SQLite.Path)
+		}
 		d = dialect.SQLite
 		db, err = sql.Open("sqlite", "file:"+cfg.SQLite.Path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
 		if err != nil {

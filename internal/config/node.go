@@ -140,13 +140,14 @@ func (c *Config) Redacted() ([]byte, error) {
 	if err := n.Encode(c); err != nil {
 		return nil, err
 	}
-	redact(&n, false)
+	redact(&n, false, c.secret)
 	return yaml.Marshal(&n)
 }
 
 // redact masks secret-looking values under n, and every value under all
-// (hook headers and env, postgres opts can each carry credentials).
-func redact(n *yaml.Node, all bool) {
+// (hook headers and env, postgres opts can each carry credentials) and every
+// value that came from a ${VAR}.
+func redact(n *yaml.Node, all bool, secret map[string]bool) {
 	for i, c := range n.Content {
 		sub := all
 		if n.Kind == yaml.MappingNode && i%2 == 1 {
@@ -155,9 +156,9 @@ func redact(n *yaml.Node, all bool) {
 				strings.Contains(k, "password") || strings.Contains(k, "secret") ||
 				strings.Contains(k, "token") || strings.Contains(k, "url")
 		}
-		if sub && c.Kind == yaml.ScalarNode && c.Value != "" && (n.Kind != yaml.MappingNode || i%2 == 1) {
+		if (sub || secret[c.Value]) && c.Kind == yaml.ScalarNode && c.Value != "" && (n.Kind != yaml.MappingNode || i%2 == 1) {
 			c.Value, c.Tag, c.Style = "****", "!!str", 0
 		}
-		redact(c, sub)
+		redact(c, sub, secret)
 	}
 }
