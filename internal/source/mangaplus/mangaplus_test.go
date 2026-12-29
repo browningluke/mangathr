@@ -34,7 +34,7 @@ func fake(t *testing.T) *MangaPlus {
 			}}}
 		case "/title_detailV3":
 			res = &pb.SuccessResult{TitleDetailView: &pb.TitleDetailView{
-				Title: &pb.Title{TitleId: 100200, Name: "Polar Opposites"},
+				Title: &pb.Title{TitleId: 100200, Name: "Polar Opposites", Language: pb.Language_SPANISH},
 				Chapters: []*pb.ChapterBlock{{
 					FirstChapterList: []*pb.Chapter{ch(1000, "#001", "Chapter 1: Hello There")},
 					LastChapterList:  []*pb.Chapter{ch(1001, "#002", "Chapter 2: Bye"), ch(1002, "ex", "Extra")},
@@ -82,10 +82,11 @@ func TestMangaPlus(t *testing.T) {
 	}
 	var got []string
 	for _, c := range chs {
-		got = append(got, c.ID+"="+c.Num+":"+c.Title)
+		got = append(got, c.ID+"="+c.Num+":"+c.Title+":"+c.Lang)
 	}
 	// Newest first; IDs are decimal chapter_id (DB compatibility); extras get neighbour+0.5.
-	if strings.Join(got, " | ") != "1002=2.5:Extra | 1001=2:Bye | 1000=1:Hello There" {
+	// Lang is the title's language, not the configured one.
+	if strings.Join(got, " | ") != "1002=2.5:Extra:es | 1001=2:Bye:es | 1000=1:Hello There:es" {
 		t.Fatalf("got %v", got)
 	}
 
