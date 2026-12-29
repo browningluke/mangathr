@@ -157,7 +157,13 @@ func (d *Downloader) write(ctx context.Context, w Writer, pages []source.Page, j
 				case <-time.After(d.cfg.PageDelay):
 				}
 			}
-			b, err := d.http.Get(ctx, p.URL, nil)
+			var b []byte
+			var err error
+			if p.Fetch != nil {
+				b, err = p.Fetch(ctx)
+			} else {
+				b, err = d.http.Get(ctx, p.URL, nil)
+			}
 			if err != nil {
 				return fmt.Errorf("page %d: %w", i+1, err)
 			}

@@ -2,6 +2,7 @@ package mangadex
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -257,5 +258,49 @@ func TestListed(t *testing.T) {
 	yaml.Unmarshal([]byte(`account: {lists: [mangathr]}`), &n)
 	if _, err := New(&n); err == nil {
 		t.Fatal("non-UUID list accepted")
+	}
+}
+
+func TestReport(t *testing.T) {
+	reports := make(chan map[string]any, 4)
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/at-home/server/c":
+			fmt.Fprintf(w, `{"baseUrl":%q,"chapter":{"hash":"h","data":["1.png","2.png"]}}`, srv.URL)
+		case "/report":
+			var rep map[string]any
+			json.NewDecoder(r.Body).Decode(&rep)
+			reports <- rep
+		case "/data/h/1.png":
+			w.Header().Set("X-Cache", "HIT from cache")
+			w.Write([]byte("image"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	s, _ := New(nil)
+	m := s.(*MangaDex)
+	m.api = srv.URL
+	m.images.Retries = 0
+	m.images.HTTP.Transport = reporter{next: http.DefaultTransport, url: srv.URL + "/report"}
+
+	ctx := context.Background()
+	pages, err := m.Pages(ctx, source.Chapter{ID: "c"})
+	if err != nil || len(pages) != 2 {
+		t.Fatalf("pages: %+v %v", pages, err)
+	}
+	if _, err := pages[0].Fetch(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if rep := <-reports; rep["success"] != true || rep["cached"] != true || rep["bytes"] != 5.0 || rep["url"] != pages[0].URL {
+		t.Errorf("success report: %v", rep)
+	}
+	if _, err := pages[1].Fetch(ctx); err == nil {
+		t.Fatal("want 404")
+	}
+	if rep := <-reports; rep["success"] != false || rep["cached"] != false {
+		t.Errorf("failure report: %v", rep)
 	}
 }

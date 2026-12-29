@@ -4,6 +4,7 @@ package mangadex
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -48,6 +49,7 @@ type MangaDex struct {
 	auth   string        // token endpoint
 	http   *httpx.Client // ~5 req/s global API limit
 	atHome *httpx.Client // at-home/server is limited to 40/min
+	images *httpx.Client // page images; reports each fetch to MangaDex@Home
 
 	mu    sync.Mutex
 	token string
@@ -71,12 +73,17 @@ func New(n *yaml.Node) (source.Source, error) {
 	}
 	atHome := httpx.New(0, 4)
 	atHome.Limiter = rate.NewLimiter(rate.Every(1500*time.Millisecond), 40)
+	// ponytail: page fetches retry here (download.retries doesn't reach sources), on the same
+	// server. MangaDex suggests asking at-home/server for a new one after a failure instead.
+	images := httpx.New(0, 5)
+	images.HTTP.Transport = reporter{next: http.DefaultTransport, url: "https://api.mangadex.network/report"}
 	return &MangaDex{
 		cfg:    c,
 		api:    "https://api.mangadex.org",
 		auth:   "https://auth.mangadex.org/realms/mangadex/protocol/openid-connect/token",
 		http:   httpx.New(4, 4),
 		atHome: atHome,
+		images: images,
 	}, nil
 }
 
@@ -281,7 +288,8 @@ func (m *MangaDex) Pages(ctx context.Context, c source.Chapter) ([]source.Page, 
 	}
 	pages := make([]source.Page, len(files))
 	for i, f := range files {
-		pages[i] = source.Page{URL: strings.Join([]string{res.BaseURL, kind, res.Chapter.Hash, f}, "/")}
+		u := strings.Join([]string{res.BaseURL, kind, res.Chapter.Hash, f}, "/")
+		pages[i] = source.Page{URL: u, Fetch: func(ctx context.Context) ([]byte, error) { return m.images.Get(ctx, u, nil) }}
 	}
 	return pages, nil
 }

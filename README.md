@@ -153,7 +153,7 @@ Every source accepts `template` (overrides `download.template`) and `groups: {in
 
 ### MangaDex
 
-Queries can be a title, a manga or chapter URL, or a manga UUID. `ratings` filters title searches only: a manga you pick by URL or UUID, or that `sync` tracks, gets all its chapters whatever its rating.
+Queries can be a title, a manga or chapter URL, or a manga UUID. `ratings` filters title searches only: a manga you pick by URL or UUID, or that `sync` tracks, gets all its chapters whatever its rating. As MangaDex asks of clients, each image fetched from a MangaDex@Home server is reported (success, size, time) to `api.mangadex.network`.
 
 ```yaml
 sources:

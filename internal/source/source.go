@@ -27,9 +27,11 @@ type Chapter struct {
 	Sort   float64  `json:"-"`
 }
 
-// Page is one image. Decode, if set, transforms the downloaded bytes (e.g. decryption).
+// Page is one image. Fetch, if set, downloads it instead of a plain GET of URL
+// (e.g. to report the fetch). Decode, if set, transforms the downloaded bytes (e.g. decryption).
 type Page struct {
 	URL    string
+	Fetch  func(context.Context) ([]byte, error)
 	Decode func([]byte) ([]byte, error)
 }
 
