@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/browningluke/mangathr/v3/internal/source"
 )
@@ -255,5 +256,24 @@ func TestConvertRecoversInterruptedSwap(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(ch, "01.jxl")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// With keep: smaller and no page shrinking, the original isn't rewritten.
+func TestConvertKeepsOriginalWhenNothingShrinks(t *testing.T) {
+	cbz := filepath.Join(t.TempDir(), "001.cbz")
+	writeCBZ(t, cbz, map[string]string{"01.jpg": "jpegjpeg"})
+	old := time.Now().Add(-time.Hour).Truncate(time.Second)
+	os.Chtimes(cbz, old, old)
+	a, _ := newApp(t, "  []", append(encoder(`cat "$0" "$0" > "$1"`), "download.convert.keep=smaller")...)
+	rs, err := a.Convert(context.Background(), io.Discard, []string{cbz}, ConvertOpts{})
+	if err != nil || len(rs) != 1 || rs[0].Err != "" || rs[0].Size.Kept != 1 {
+		t.Fatalf("%+v %v", rs, err)
+	}
+	if fi, _ := os.Stat(cbz); !fi.ModTime().Equal(old) {
+		t.Fatal("original rewritten")
+	}
+	if _, err := os.Stat(cbz + ".part"); err == nil {
+		t.Fatal(".part left behind")
 	}
 }

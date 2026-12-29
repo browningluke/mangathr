@@ -297,6 +297,7 @@ func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (st 
 	if want == 0 {
 		return st, true, have > 0, nil
 	}
+	// ponytail: pages kept by keep: smaller are re-encoded on every run; recording them would need a sidecar.
 	if dryRun {
 		return st, false, true, nil // ponytail: assumes some page will shrink; the real run decides
 	}
@@ -339,10 +340,9 @@ func (a *App) convertChapter(ctx context.Context, path string, dryRun bool) (st 
 	if cerr := closeSrc(); err == nil {
 		err = cerr // close before swapping: the original is renamed over
 	}
-	if err == nil {
+	if err == nil && st.Converted > 0 { // every page kept (keep: smaller, keep_original): leave the original alone
 		err = swap(part, path, isDir)
-	}
-	if err != nil {
+	} else {
 		os.RemoveAll(part)
 	}
 	return st, false, have > 0 || st.Converted > 0, err
