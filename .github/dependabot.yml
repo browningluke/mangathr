@@ -12,3 +12,7 @@ updates:
     directory: "/docker/build"
     schedule:
       interval: "weekly"
+    ignore:
+      # The module targets Go 1.24; only take patch updates of the build image
+      - dependency-name: "golang"
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
