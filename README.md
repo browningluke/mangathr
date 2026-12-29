@@ -11,6 +11,7 @@ $ mangathr update
 
 > Upgrading from v2? See [MIGRATING.md](MIGRATING.md). Your existing database keeps working.
 
+- [Branch status](#branch-status)
 - [Installation](#installation)
 - [Usage](#usage)
 - [Configuration](#configuration)
@@ -19,6 +20,17 @@ $ mangathr update
 - [Databases](#databases)
 - [Metadata](#metadata)
 - [Conversion](#conversion)
+
+## Branch status
+
+| Version | Branch | Status | Deprecated | Maintenance |
+|---|---|---|---|---|
+| v3 | [`v3`](https://github.com/browningluke/mangathr/tree/v3) | **Active** | - | New features, bug fixes and security updates |
+| v2 | [`main`](https://github.com/browningluke/mangathr/tree/main) | Deprecated | 2026-05-24 | None, upgrade to v3 |
+| v1 | [`v1`](https://github.com/browningluke/mangathr/tree/v1) | Deprecated | 2023-04-07 | None, upgrade to v3 |
+| v0 (TypeScript) | [`v0`](https://github.com/browningluke/mangathr/tree/v0) | Deprecated | 2026-05-23 | None, upgrade to v3 |
+
+Deprecated branches stay available, but will not receive any further updates.
 
 ## Installation
 
