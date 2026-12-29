@@ -80,7 +80,7 @@ mangathr track mangadex <id> --all --dir "Custom Folder" --group "Preferred Scan
 
 # Update: from cron or Docker; exits 1 if anything failed
 mangathr update
-mangathr update -j 4 --json > report.json
+mangathr update -j 4 --json > report.json   # -j > 1: lines are prefixed with the manga's title
 mangathr update "berserk" --dry-run
 mangathr update --sync              # run sync first, then update (one cron job)
 
@@ -208,7 +208,7 @@ Every hook has these fields:
 | `name` | — | Shown in logs (required) |
 | `on` | — | Events to fire on (required) |
 | `aggregate` | `false` | Collect events and fire once at the end of the run |
-| `abortOnError` | `false` | A failing hook fails the chapter or run (the chapter is retried on the next update) |
+| `abortOnError` | `false` | A failing hook fails the chapter or run (the chapter's file is kept and marked seen, so it isn't downloaded again) |
 | `fireIfEmpty` | `false` | Also fire when no chapters were downloaded (error events always fire) |
 
 Template data for a single event:
@@ -286,6 +286,16 @@ For example, to point a single run at Postgres:
 ```sh
 MANGATHR_DATABASE_POSTGRES_PASSWORD=secret mangathr --set database.driver=postgres --set database.postgres.host=db update
 ```
+
+### Overlapping runs
+
+`update`, `sync`, `track` and `untrack` take a lock on the database before they write (`track`/`untrack` only after you confirm), so only one of them runs at a time. A second run fails straight away with "another mangathr run is using the database". With SQLite the lock is `<sqlite.path>.lock`, and it is released if the process dies. With Postgres it's a session advisory lock, so it also covers runs on other hosts and pods, with caveats: it doesn't work behind PgBouncer in transaction pooling mode, it is silently lost if the connection drops mid-run, and after a node is hard-killed the server may keep holding it until TCP keepalive notices the dead connection. `--dry-run`, `list`, `search` and `download` (which doesn't use the database) don't lock.
+
+`update` marks each chapter seen as soon as it's on disk. If a run is stopped (Ctrl-C, SIGTERM, a Kubernetes eviction), the next run picks up where it left off without downloading duplicates. Pending hook summaries are still sent, with a 10 s limit.
+
+In Kubernetes, also set `concurrencyPolicy: Forbid` on the CronJob, so a slow run isn't joined by the next one. Don't rely on the Postgres lock alone for this.
+
+Two tracked manga that share a directory (e.g. the same title from two sources) mix their chapters. `track` and `sync` warn when this happens; give one of them `--dir`.
 
 ## Metadata
 

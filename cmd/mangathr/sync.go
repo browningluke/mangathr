@@ -29,6 +29,11 @@ To sync and then download new chapters in one go, use update --sync.`,
 			if cmd.Flags().Changed("prune") {
 				prune = &o.prune
 			}
+			if !o.dryRun {
+				if err := a.Lock(cmd.Context()); err != nil {
+					return err
+				}
+			}
 			reports, err := syncAll(cmd.Context(), a, o.src, prune, o.dryRun)
 			if global.json {
 				if jerr := printJSON(reports); jerr != nil {

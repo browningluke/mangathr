@@ -65,7 +65,16 @@ downloads chapters released from now on. Use --from or --all to backfill.`,
 			}
 			fmt.Fprintf(a.Out, "\n  groups:    %s\n  backfill:  %s\n", strings.Join(source.Groups(chs), ", "), backfill(o.all, o.from))
 
+			if other, err := a.DirOwner(ctx, dir); err != nil {
+				return err
+			} else if other != "" {
+				fmt.Fprintf(a.Out, "  warning:   %q already uses this directory; their chapters will mix (use --dir)\n", other)
+			}
+
 			if ok, err := confirm(o.yes, "Track this manga?"); err != nil || !ok {
+				return err
+			}
+			if err := a.Lock(ctx); err != nil {
 				return err
 			}
 			if _, err := a.Track(ctx, s, m, opts); err != nil {
@@ -124,6 +133,9 @@ case-insensitively (substring). With no arguments, pick from a list.`,
 			if ok, err := confirm(yes, fmt.Sprintf("Untrack %d manga?", len(ms))); err != nil || !ok {
 				return err
 			}
+			if err := a.Lock(ctx); err != nil {
+				return err
+			}
 			return a.Untrack(ctx, ms)
 		}),
 	}
@@ -154,7 +166,16 @@ func listCmd() *cobra.Command {
 		Use:   "list [filter]...",
 		Short: "List tracked manga",
 		RunE: withApp(func(cmd *cobra.Command, args []string, a *core.App) error {
-			ms, err := a.Tracked(cmd.Context(), src, args)
+			ctx := cmd.Context()
+			ms, err := a.Tracked(ctx, src, args)
+			if err != nil {
+				return err
+			}
+			db, err := a.DB(ctx)
+			if err != nil {
+				return err
+			}
+			counts, err := db.SeenCounts(ctx)
 			if err != nil {
 				return err
 			}
@@ -171,7 +192,7 @@ func listCmd() *cobra.Command {
 				}
 				out := make([]row, len(ms))
 				for i, m := range ms {
-					out[i] = row{m.Source, m.MangaID, m.Title, m.Mapping, len(m.Edges.Chapters),
+					out[i] = row{m.Source, m.MangaID, m.Title, m.Mapping, counts[m.ID],
 						m.FilteredGroups, m.ExcludedGroups, m.RegisteredOn.Format("2006-01-02")}
 				}
 				return printJSON(out)
@@ -185,7 +206,7 @@ func listCmd() *cobra.Command {
 				for _, g := range m.ExcludedGroups {
 					groups = append(groups, "-"+g)
 				}
-				rows[i] = []string{m.Source, m.Title, m.Mapping, strconv.Itoa(len(m.Edges.Chapters)), strings.Join(groups, " ")}
+				rows[i] = []string{m.Source, m.Title, m.Mapping, strconv.Itoa(counts[m.ID]), strings.Join(groups, " ")}
 			}
 			ui.Table(os.Stdout, []string{"SOURCE", "TITLE", "DIR", "CHAPTERS", "GROUPS"}, rows)
 			return nil

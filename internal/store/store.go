@@ -5,11 +5,14 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"entgo.io/ent/dialect"
@@ -23,9 +26,14 @@ import (
 	"github.com/browningluke/mangathr/v3/internal/config"
 )
 
-type Store struct{ c *ent.Client }
+type Store struct {
+	c    *ent.Client
+	db   *sql.DB
+	cfg  config.Database
+	lock io.Closer // held by Lock until Close
+}
 
-// Manga is a tracked series row (with its chapters loaded by List/Find).
+// Manga is a tracked series row. Its chapters aren't loaded; see SeenIDs.
 type Manga = ent.Manga
 
 // Seen is a chapter recorded as already downloaded.
@@ -79,10 +87,60 @@ func Open(ctx context.Context, cfg config.Database) (*Store, error) {
 		c.Close()
 		return nil, hint(err)
 	}
-	return &Store{c: c}, nil
+	return &Store{c: c, db: db, cfg: cfg}, nil
 }
 
-func (s *Store) Close() error { return s.c.Close() }
+func (s *Store) Close() error {
+	if s.lock != nil {
+		s.lock.Close()
+	}
+	return s.c.Close()
+}
+
+// ErrLocked means another mangathr run holds the database lock.
+var ErrLocked = errors.New("another mangathr run is using the database; try again when it finishes")
+
+// Lock makes this process the only writer until Close, failing fast with
+// ErrLocked if another run holds it. SQLite uses a flock on <path>.lock
+// (released by the kernel if the process dies); Postgres a session advisory lock.
+func (s *Store) Lock(ctx context.Context) error {
+	if s.lock != nil {
+		return nil
+	}
+	if s.cfg.Driver == "sqlite" {
+		f, err := os.OpenFile(s.cfg.SQLite.Path+".lock", os.O_CREATE|os.O_RDWR, 0o644)
+		if err != nil {
+			return err
+		}
+		// ponytail: flock is Unix-only; mangathr only builds for linux and darwin.
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+			f.Close()
+			if errors.Is(err, syscall.EWOULDBLOCK) {
+				return fmt.Errorf("%w (lock: %s)", ErrLocked, f.Name())
+			}
+			return err
+		}
+		s.lock = f
+		return nil
+	}
+	conn, err := s.db.Conn(ctx) // the advisory lock belongs to this session, so keep it open
+	if err != nil {
+		return err
+	}
+	var ok bool
+	if err := conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock($1)", pgLockKey).Scan(&ok); err != nil {
+		conn.Close()
+		return err
+	}
+	if !ok {
+		conn.Close()
+		return ErrLocked
+	}
+	s.lock = conn
+	return nil
+}
+
+const pgLockKey = 0x6d616e67 // "mang"
 
 func pgDSN(p config.Postgres, db string) string {
 	return fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s %s",
@@ -123,16 +181,39 @@ func hint(err error) error {
 	return err
 }
 
-// List returns every tracked manga with its chapters.
+// List returns every tracked manga (without chapters).
 func (s *Store) List(ctx context.Context) ([]*Manga, error) {
-	return s.c.Manga.Query().WithChapters().Order(ent.Asc(manga.FieldTitle)).All(ctx)
+	return s.c.Manga.Query().Order(ent.Asc(manga.FieldTitle)).All(ctx)
+}
+
+// SeenIDs returns the chapter IDs recorded as downloaded for m.
+func (s *Store) SeenIDs(ctx context.Context, m *Manga) ([]string, error) {
+	return s.c.Chapter.Query().Where(chapter.HasMangaWith(manga.ID(m.ID))).
+		Select(chapter.FieldChapterID).Strings(ctx)
+}
+
+// SeenCounts returns the number of seen chapters per manga row ID, in one query.
+func (s *Store) SeenCounts(ctx context.Context) (map[int]int, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT manga_chapters, COUNT(*) FROM chapters WHERE manga_chapters IS NOT NULL GROUP BY manga_chapters")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int]int{}
+	for rows.Next() {
+		var id, n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }
 
 // Find returns the tracked manga, or nil if it isn't tracked. Source matches case-insensitively.
 func (s *Store) Find(ctx context.Context, source, mangaID string) (*Manga, error) {
 	m, err := s.c.Manga.Query().
-		Where(manga.SourceEqualFold(source), manga.MangaID(mangaID)).
-		WithChapters().First(ctx)
+		Where(manga.SourceEqualFold(source), manga.MangaID(mangaID)).First(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil
 	}
@@ -159,9 +240,17 @@ func (s *Store) Track(ctx context.Context, m Manga, seen []Seen) (*Manga, error)
 	return row, tx.Commit()
 }
 
-// MarkSeen records chapters as downloaded for m.
+// MarkSeen records chapters as downloaded for m, atomically.
 func (s *Store) MarkSeen(ctx context.Context, m *Manga, seen []Seen) error {
-	return markSeen(ctx, s.c, m, seen)
+	tx, err := s.c.Tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := markSeen(ctx, tx.Client(), m, seen); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 func markSeen(ctx context.Context, c *ent.Client, m *Manga, seen []Seen) error {

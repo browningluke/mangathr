@@ -38,7 +38,8 @@ internal/
   convert/          Runs pages through the user's own encoder (download.convert); size Stats. No encoders shipped.
   metadata/         Agent registry: comicinfo, json.
   hook/             Dispatcher (event filter, aggregate, fireIfEmpty, abortOnError) + types: discord, webhook, exec.
-  store/            Thin ent wrapper: Open (migrate), List, Find, Track, MarkSeen, Untrack.
+  store/            Thin ent wrapper: Open (migrate), Lock, List, Find, SeenIDs, SeenCounts, Track, MarkSeen, Untrack.
+                    List/Find don't load chapters; update reads SeenIDs per manga.
   httpx/            The only HTTP client: retries, backoff, Retry-After, optional rate.Limiter.
   ui/               TTY detection, huh prompts, tables, JSON, progress bars, Line/PathLine.
 examples/           config.yml (embedded; written by `mangathr config init`).
@@ -46,6 +47,8 @@ ent/                Generated ORM. Only ent/schema/*.go is hand-written.
 ```
 
 Progress lines (`update`, `sync`, `convert`, `download`) put fixed-width parts (status, sizes) first and the name last, and go through `ui.Line` (or `ui.PathLine` for paths) so only the name is shortened to the terminal width; off a terminal nothing is cut. Errors get their own line, in full.
+
+Commands that write to the database (`update`, `sync`, `track`, `untrack`) call `App.Lock` just before writing (after any prompts, so an open interactive session never blocks a cron run), which fails fast if another run holds it. `update` marks each chapter seen as soon as it is on disk (`DownloadOpts.Seen`), with a context detached from cancellation (`core.Detached`), so an interrupted run never leaves files the database doesn't know about. Use `core.Detached` for any write that must survive SIGTERM.
 
 Errors are plain `error`s returned up to `main`, which prints them and exits 1 (130 on interrupt). Never call `os.Exit` or `log.Fatal` below `main`. Logging uses `log/slog` (stderr); user-facing progress goes to `App.Out` (stdout, or `io.Discard` under `--json`).
 
