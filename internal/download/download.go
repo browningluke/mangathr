@@ -68,9 +68,19 @@ func (d *Downloader) path(j Job, converted string) string {
 }
 
 // Existing returns where j's chapter already is on disk, under its plain or its
-// converted name ({converted} in the template), or "".
+// converted name ({converted} in the template), or the name convert --rename
+// gives it (the {converted} block after any suffix), or "".
 func (d *Downloader) Existing(j Job) string {
-	for _, p := range []string{d.path(j, ""), d.path(j, d.conv.Tag())} {
+	tag := d.conv.Tag()
+	ps := []string{d.path(j, ""), d.path(j, tag)}
+	if b := ConvertedBlock(j.Template, tag); b != "" {
+		p := filepath.Join(j.Dir, Tagged(j.name(""), b))
+		if d.cfg.Format == "cbz" {
+			p += ".cbz"
+		}
+		ps = append(ps, p)
+	}
+	for _, p := range ps {
 		if _, err := os.Stat(p); err == nil {
 			return p
 		}

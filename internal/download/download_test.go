@@ -192,3 +192,46 @@ func TestConvertFailureFailsChapter(t *testing.T) {
 		t.Fatalf("left behind: %v", entries)
 	}
 }
+
+// A chapter renamed by convert --rename (block after the " [id]" suffix, long
+// stems shortened) is found, and recognised as tagged.
+func TestExistingRenamed(t *testing.T) {
+	d, pages, j := setup(t, nil)
+	d.conv = fakeEncoder(`exit 1`)
+	j.Template = "{num:3}{title: - <.>}{converted: (<.>)}"
+	j.Chapter.Title = strings.Repeat("x", 250)
+	j.Suffix = " [abc]"
+	stem := j.name("")
+	renamed := Tagged(stem, " (jxl)")
+	if !strings.HasSuffix(renamed, " (jxl)") || len(renamed) > maxName || !HasTag(renamed, " (jxl)") {
+		t.Fatalf("Tagged = %q", renamed)
+	}
+	if !HasTag("001 (jxl) [abc]", " (jxl)") || HasTag(stem, " (jxl)") {
+		t.Fatal("HasTag")
+	}
+	os.MkdirAll(j.Dir, 0o755)
+	os.WriteFile(filepath.Join(j.Dir, renamed+".cbz"), nil, 0o644)
+	if _, _, err := d.Chapter(context.Background(), pages, j, nil); !errors.Is(err, ErrExists) {
+		t.Fatalf("renamed chapter not recognised: %v", err)
+	}
+}
+
+// Two chapters whose names are cut at the cap (the second told apart by " [id]")
+// keep distinct renamed names, so the second isn't taken for the first.
+func TestTaggedKeepsSuffix(t *testing.T) {
+	d, pages, a := setup(t, nil)
+	d.conv = fakeEncoder(`exit 1`)
+	a.Template = "{num:3}{title: - <.>}{converted: (<.>)}"
+	a.Chapter.Title = strings.Repeat("x", 250)
+	b := a
+	b.Suffix = " [abc12345]"
+	if got := Tagged(b.name(""), " (jxl)"); !strings.HasSuffix(got, " [abc12345] (jxl)") || len(got) > maxName {
+		t.Fatalf("Tagged = %q", got)
+	}
+	os.MkdirAll(a.Dir, 0o755)
+	os.WriteFile(filepath.Join(a.Dir, Tagged(a.name(""), " (jxl)")+".cbz"), nil, 0o644)
+	if _, _, err := d.Chapter(context.Background(), pages, b, nil); errors.Is(err, ErrExists) {
+		t.Fatal("a different chapter was taken as already downloaded")
+	}
+	Tagged("abc", " ("+strings.Repeat("y", 210)+")") // a block over the cap must not hang
+}

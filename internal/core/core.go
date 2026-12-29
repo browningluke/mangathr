@@ -260,11 +260,7 @@ func failLine(w io.Writer, name string, err error) {
 
 // sizeCol is " -37%   4.1 MB → 2.6 MB  ", the same width for every chapter.
 func sizeCol(s convert.Stats) string {
-	pct := 0.0
-	if s.Before > 0 {
-		pct = 100 * float64(s.After-s.Before) / float64(s.Before)
-	}
-	return fmt.Sprintf("%5s  %8s → %-8s", fmt.Sprintf("%+.0f%%", pct), convert.Bytes(s.Before), convert.Bytes(s.After))
+	return fmt.Sprintf("%5s  %8s → %-8s", fmt.Sprintf("%+.0f%%", s.Pct()), convert.Bytes(s.Before), convert.Bytes(s.After))
 }
 
 func kept(s convert.Stats) string {

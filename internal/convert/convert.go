@@ -36,13 +36,17 @@ func (s *Stats) Add(o Stats) {
 	s.After += o.After
 }
 
+// Pct is the size change in percent: -37 when After is 63% of Before.
+func (s Stats) Pct() float64 {
+	if s.Before == 0 {
+		return 0
+	}
+	return 100 * float64(s.After-s.Before) / float64(s.Before)
+}
+
 // Summary is e.g. "4.1 MB → 2.6 MB (-37%)".
 func (s Stats) Summary() string {
-	pct := 0.0
-	if s.Before > 0 {
-		pct = 100 * float64(s.After-s.Before) / float64(s.Before)
-	}
-	return fmt.Sprintf("%s → %s (%+.0f%%)", Bytes(s.Before), Bytes(s.After), pct)
+	return fmt.Sprintf("%s → %s (%+.0f%%)", Bytes(s.Before), Bytes(s.After), s.Pct())
 }
 
 // Bytes formats n in decimal units: 2.6 MB.
