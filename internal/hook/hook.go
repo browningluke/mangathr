@@ -46,7 +46,8 @@ type Chapter struct {
 
 type Error struct{ Message string }
 
-// Aggregate is the template data when a hook has aggregate: true.
+// Aggregate is the template data when a hook has aggregate: true. Items holds
+// only events that downloaded something or failed; the counts cover every event.
 type Aggregate struct {
 	Event                                string
 	Items                                []Context
@@ -164,9 +165,12 @@ func (d *Dispatcher) Flush(ctx context.Context) error {
 		h.buf = nil
 		d.mu.Unlock()
 
-		a := Aggregate{Items: buf}
+		var a Aggregate
 		seen := map[string]bool{}
 		for _, c := range buf {
+			if c.Chapter.Count > 0 || c.Error != nil {
+				a.Items = append(a.Items, c)
+			}
 			a.Event = c.Event
 			a.ChapterCount += c.Chapter.Count
 			a.SizeBefore += c.Chapter.SizeBefore

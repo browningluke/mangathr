@@ -218,7 +218,9 @@ Template data for a single event:
 .Chapter.SizeBefore  .Chapter.SizeAfter   (page bytes before/after conversion; update.success: the manga's totals)
 .Error.Message        (only on update.error; check with {{ with .Error }})
 ```
-With `aggregate: true`, templates get `.Items` (a list of the above) plus `.ChapterCount`, `.ErrorCount`, `.MangaCount`, `.SizeBefore`, `.SizeAfter` and `.Event`. Format sizes with `{{ bytes .SizeAfter }}` (→ `2.6 MB`).
+With `aggregate: true`, templates get `.Items` (a list of the above) plus `.ChapterCount`, `.ErrorCount`, `.MangaCount`, `.SizeBefore`, `.SizeAfter` and `.Event`. `.Items` lists only events that downloaded something or failed; the counts cover every event (`.MangaCount` is every manga checked). Format sizes with `{{ bytes .SizeAfter }}` (→ `2.6 MB`).
+
+Discord caps an embed description at 4096 characters and a message at 2000. Longer ones are cut at a line break and end with `…and N more` (N lines dropped). With `embed: false`, `template.message` is required and the embed fields are ignored; with `embed: true`, `template.message` is ignored.
 
 ```yaml
 hooks:
