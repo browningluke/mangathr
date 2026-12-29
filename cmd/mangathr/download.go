@@ -99,21 +99,17 @@ func downloadCmd() *cobra.Command {
 // latest returns the n chapters with the highest numbers (chs is newest first,
 // but sources with multiple groups list the same number several times).
 func latest(chs []source.Chapter, n int) []source.Chapter {
-	var nums []float64
-	for _, c := range chs {
-		if !slices.Contains(nums, c.Sort) {
-			nums = append(nums, c.Sort)
-		}
+	if n <= 0 || len(chs) == 0 {
+		return nil
+	}
+	nums := make([]float64, len(chs))
+	for i, c := range chs {
+		nums[i] = c.Sort
 	}
 	slices.Sort(nums)
-	nums = nums[max(0, len(nums)-n):]
-	var out []source.Chapter
-	for _, c := range chs {
-		if slices.Contains(nums, c.Sort) {
-			out = append(out, c)
-		}
-	}
-	return out
+	nums = slices.Compact(nums)
+	lowest := nums[max(0, len(nums)-n)]
+	return slices.DeleteFunc(slices.Clone(chs), func(c source.Chapter) bool { return c.Sort < lowest })
 }
 
 func chooseChapters(title string, chs []source.Chapter) ([]source.Chapter, error) {

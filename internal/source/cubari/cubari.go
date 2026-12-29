@@ -150,7 +150,8 @@ func (c *Cubari) Chapters(ctx context.Context, m source.Manga) ([]source.Chapter
 		link := p.link + "/" + s.slug
 		title := ""
 		if s.provider == "gist" {
-			link += "/" + ch.Volume + "/" + num
+			// Reader route is /read/gist/<slug>/<chapter>/<page>/, with "." in the chapter as "-".
+			link += "/" + strings.ReplaceAll(num, ".", "-") + "/1/"
 			title = ch.Title
 		}
 		for g := range ch.Groups {

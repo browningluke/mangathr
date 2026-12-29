@@ -54,7 +54,7 @@ sources:
   mangadex:
     template: ""               # overrides download.template for this source
     languages: [en]
-    ratings: [safe, suggestive, erotica]   # + pornographic
+    ratings: [safe, suggestive, erotica]   # + pornographic; title search only
     dataSaver: false
     groups:
       include: []              # only these groups (applies to download and update)

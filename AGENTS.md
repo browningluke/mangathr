@@ -68,9 +68,10 @@ v3 must keep reading v2 databases. Don't break these without a migration:
 3. In `init()`: `source.Register(source.Info{Name: "<name>", Display: "<Name>", New: New})`.
 4. Add a blank import to `internal/source/all/all.go`.
 5. Optional capabilities: implement `source.Trackable` (only some manga trackable) or `source.Connection` (account sync, used by `mangathr sync`).
-6. Put rate limits in the source's own `httpx.Client` (`httpx.New(rps, retries)`), not in the downloader.
-7. Add an httptest-based test that pins the ID formats.
-8. Document its config in README "Sources" and `examples/config.yml`.
+6. A `source.Page` may set `Decode` (transform bytes, e.g. decrypt) or `Fetch` (download it yourself with the given `download.retries`, e.g. MangaDex@Home reporting); otherwise the downloader GETs `URL`.
+7. Put rate limits in the source's own `httpx.Client` (`httpx.New(rps, retries)`), not in the downloader.
+8. Add an httptest-based test that pins the ID formats.
+9. Document its config in README "Sources" and `examples/config.yml`.
 
 Nothing else needs to change: config validation, `sources`, `search`, `download`, `track`, `update` and `sync` all pick it up from the registry.
 

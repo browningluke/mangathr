@@ -59,10 +59,10 @@ func TestCubari(t *testing.T) {
 	}
 	last := chs[2]
 	if last.Title != "Start" || last.Date != "2023-01-01" || last.Groups[0] != "A, B" ||
-		last.URL != "https://cubari.moe/read/gist/abc/1/1" {
+		last.URL != "https://cubari.moe/read/gist/abc/1/1/" {
 		t.Errorf("chapter: %+v", last)
 	}
-	if chs[1].Date != "2023-01-02" {
+	if chs[1].Date != "2023-01-02" || chs[1].URL != "https://cubari.moe/read/gist/abc/1-5/1/" {
 		t.Errorf("string release date: %+v", chs[1])
 	}
 

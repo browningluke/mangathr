@@ -154,7 +154,12 @@ func (m *MangaPlus) Chapters(ctx context.Context, mg source.Manga) ([]source.Cha
 	if err != nil {
 		return nil, err
 	}
-	iso := languages[m.cfg.Language].iso
+	var iso string // empty for a language newer than the proto
+	for _, l := range languages {
+		if l.enum == d.GetTitle().GetLanguage() {
+			iso = l.iso
+		}
+	}
 	var out []source.Chapter
 	for _, b := range d.GetChapters() {
 		out = append(out, chapters(b.GetFirstChapterList(), iso)...)

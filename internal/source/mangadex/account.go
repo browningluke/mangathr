@@ -33,12 +33,10 @@ func (m *MangaDex) Followed(ctx context.Context) ([]source.Manga, error) {
 		return nil, err
 	}
 	const limit = 100
+	h := http.Header{"Authorization": {"Bearer " + tok}}
 	var out []source.Manga
 	for offset := 0; ; offset += limit {
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet,
-			m.api+"/user/follows/manga?limit="+strconv.Itoa(limit)+"&offset="+strconv.Itoa(offset), nil)
-		req.Header.Set("Authorization", "Bearer "+tok)
-		b, err := m.http.Do(req)
+		b, err := m.http.Get(ctx, m.api+"/user/follows/manga?limit="+strconv.Itoa(limit)+"&offset="+strconv.Itoa(offset), h)
 		if err != nil {
 			return nil, err
 		}
@@ -60,9 +58,6 @@ func (m *MangaDex) Followed(ctx context.Context) ([]source.Manga, error) {
 		}
 	}
 }
-
-// allRatings: sync must not drop list entries by content rating.
-var allRatings = []string{"safe", "suggestive", "erotica", "pornographic"}
 
 // listed returns the manga in every configured MDList, once each. Public lists
 // need no account; private ones are fetched as the configured account (their owner).
