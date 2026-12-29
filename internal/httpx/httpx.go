@@ -22,12 +22,15 @@ var UserAgent = "mangathr"
 // backoff is the first retry delay; doubled per attempt, capped at 30s.
 var backoff = 500 * time.Millisecond
 
+// maxRetryAfter is the longest Retry-After we wait out; longer ones fail the request.
+const maxRetryAfter = 5 * time.Minute
+
 type StatusError struct {
-	URL  string
-	Code int
+	Method, URL string
+	Code        int
 }
 
-func (e *StatusError) Error() string { return fmt.Sprintf("GET %s: HTTP %d", e.URL, e.Code) }
+func (e *StatusError) Error() string { return fmt.Sprintf("%s %s: HTTP %d", e.Method, e.URL, e.Code) }
 
 // IsStatus reports whether err is a StatusError with the given code.
 func IsStatus(err error, code int) bool {
@@ -39,7 +42,6 @@ type Client struct {
 	HTTP    *http.Client
 	Limiter *rate.Limiter // nil = unlimited
 	Retries int
-	Header  http.Header // added to every request
 }
 
 // New returns a client limited to rps requests/second (0 = unlimited).
@@ -77,11 +79,6 @@ func (c *Client) JSON(ctx context.Context, url string, v any) error {
 
 // Do sends req, retrying only requests without a body (or with GetBody set).
 func (c *Client) Do(req *http.Request) ([]byte, error) {
-	for k, v := range c.Header {
-		if req.Header.Get(k) == "" {
-			req.Header[k] = v
-		}
-	}
 	if req.Header.Get("User-Agent") == "" {
 		req.Header.Set("User-Agent", UserAgent)
 	}
@@ -134,9 +131,13 @@ func (c *Client) once(req *http.Request) ([]byte, time.Duration, error) {
 	if res.StatusCode < 300 {
 		return body, 0, nil
 	}
-	serr := &StatusError{URL: req.URL.String(), Code: res.StatusCode}
+	serr := &StatusError{Method: req.Method, URL: req.URL.String(), Code: res.StatusCode}
 	if res.StatusCode == http.StatusTooManyRequests || res.StatusCode >= 500 {
-		return nil, retryAfter(res.Header), serr
+		wait := retryAfter(res.Header)
+		if wait > maxRetryAfter {
+			return nil, -1, fmt.Errorf("%w (server asked to retry in %s)", serr, wait.Round(time.Second))
+		}
+		return nil, wait, serr
 	}
 	return nil, -1, serr
 }
