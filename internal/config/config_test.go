@@ -193,6 +193,17 @@ hooks:
 	}
 }
 
+func TestEnvReferencesTyped(t *testing.T) {
+	p := write(t, "database:\n  postgres:\n    port: ${P}\n    createDatabase: ${B}\n    password: ${PW}\n")
+	c, err := Load(p, nil, []string{"P=5433", "B=false", "PW=[x: y"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pg := c.Database.Postgres; pg.Port != 5433 || pg.CreateDatabase || pg.Password != "[x: y" {
+		t.Fatalf("got %+v", pg)
+	}
+}
+
 func TestEnvValues(t *testing.T) {
 	c, err := Load(write(t, ""), nil, []string{
 		"MANGATHR_DATABASE_POSTGRES_PASSWORD=[xK9",

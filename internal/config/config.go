@@ -184,6 +184,15 @@ func expandEnv(n *yaml.Node, env map[string]string, secret map[string]bool) erro
 		})
 		if took {
 			secret[n.Value] = true
+			// Unquoted and now a number or bool (port: ${PORT}): retag so it decodes
+			// as one. Anything else keeps !!str, so "[x: y" stays a string.
+			var v any
+			if n.Style == 0 && yaml.Unmarshal([]byte(n.Value), &v) == nil {
+				switch v.(type) {
+				case int, float64, bool:
+					n.Tag = ""
+				}
+			}
 		}
 	}
 	exec := false
