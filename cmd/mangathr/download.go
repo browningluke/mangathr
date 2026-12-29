@@ -99,6 +99,9 @@ func downloadCmd() *cobra.Command {
 // latest returns the n chapters with the highest numbers (chs is newest first,
 // but sources with multiple groups list the same number several times).
 func latest(chs []source.Chapter, n int) []source.Chapter {
+	if n <= 0 || len(chs) == 0 {
+		return nil
+	}
 	nums := make([]float64, len(chs))
 	for i, c := range chs {
 		nums[i] = c.Sort
