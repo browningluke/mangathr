@@ -18,6 +18,11 @@ $ mangathr <COMMAND> -s SOURCE QUERY
 - [Hooks](#hooks)
 - [Databases](#databases)
 - [Metadata Agents](#metadata-agents)
+- [Branch status](#branch-status)
+
+## ⚠️ Deprecated branch
+
+This branch (`v2`) is deprecated. It will still receive security updates, but no new features. It has been superseded by [v3](https://github.com/browningluke/mangathr/tree/v3).
 
 ## Installation
 
@@ -425,3 +430,14 @@ The following is an example of a ComicInfo.xml file, and the metadata ingested:
    <PageCount>42</PageCount>
  </ComicInfo>
 ```
+
+## Branch status
+
+| Version | Branch | Status | Deprecated | Maintenance |
+|---|---|---|---|---|
+| v3 | [`v3`](https://github.com/browningluke/mangathr/tree/v3) | **Active** | - | New features, bug fixes and security updates |
+| v2 | [`v2`](https://github.com/browningluke/mangathr/tree/v2) | Maintenance | 2026-05-24 | Security updates only, no new features |
+| v1 | [`v1`](https://github.com/browningluke/mangathr/tree/v1) | Deprecated | 2023-04-07 | None, upgrade to v3 |
+| v0 (TypeScript) | [`v0`](https://github.com/browningluke/mangathr/tree/v0) | Deprecated | 2024-07-25 | None, upgrade to v3 |
+
+`v0` and `v1` stay available, but will not receive any further updates.
