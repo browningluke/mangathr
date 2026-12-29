@@ -215,3 +215,23 @@ func TestExistingRenamed(t *testing.T) {
 		t.Fatalf("renamed chapter not recognised: %v", err)
 	}
 }
+
+// Two chapters whose names are cut at the cap (the second told apart by " [id]")
+// keep distinct renamed names, so the second isn't taken for the first.
+func TestTaggedKeepsSuffix(t *testing.T) {
+	d, pages, a := setup(t, nil)
+	d.conv = fakeEncoder(`exit 1`)
+	a.Template = "{num:3}{title: - <.>}{converted: (<.>)}"
+	a.Chapter.Title = strings.Repeat("x", 250)
+	b := a
+	b.Suffix = " [abc12345]"
+	if got := Tagged(b.name(""), " (jxl)"); !strings.HasSuffix(got, " [abc12345] (jxl)") || len(got) > maxName {
+		t.Fatalf("Tagged = %q", got)
+	}
+	os.MkdirAll(a.Dir, 0o755)
+	os.WriteFile(filepath.Join(a.Dir, Tagged(a.name(""), " (jxl)")+".cbz"), nil, 0o644)
+	if _, _, err := d.Chapter(context.Background(), pages, b, nil); errors.Is(err, ErrExists) {
+		t.Fatal("a different chapter was taken as already downloaded")
+	}
+	Tagged("abc", " ("+strings.Repeat("y", 210)+")") // a block over the cap must not hang
+}

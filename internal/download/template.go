@@ -40,16 +40,19 @@ func ConvertedBlock(tmpl, converted string) string {
 }
 
 // Tagged is stem with block (from ConvertedBlock) appended, which is how
-// convert --rename names a chapter. Unlike Clean(stem+block), a long stem is
-// shortened rather than the block cut off.
+// convert --rename names a chapter. Unlike Clean(stem+block), a long name is
+// shortened before its trailing " [id]" (if any), never losing the id or block.
 func Tagged(stem, block string) string {
-	// ponytail: a stem over the cap loses its end, " [id]" suffix included; rename still never overwrites.
 	block = unsafeRe.ReplaceAllString(block, "")
-	for len(stem)+len(block) > maxName {
-		_, size := utf8.DecodeLastRuneInString(stem)
-		stem = stem[:len(stem)-size]
+	head, tail := stem, ""
+	if i := strings.LastIndex(stem, " ["); i >= 0 && strings.HasSuffix(stem, "]") {
+		head, tail = stem[:i], stem[i:]
 	}
-	return Clean(stem + block)
+	for head != "" && len(head)+len(tail)+len(block) > maxName {
+		_, size := utf8.DecodeLastRuneInString(head)
+		head = head[:len(head)-size]
+	}
+	return Clean(head + tail + block)
 }
 
 // HasTag reports whether stem already carries block: at its end, or just
