@@ -1,0 +1,12 @@
+# Only the Go sources, go.mod/go.sum, Makefile and examples/ are needed to build.
+.git
+.github
+.idea
+**/.DS_Store
+bin
+dist
+build
+downloads
+downloads-update
+mangathr
+**/*.sqlite*

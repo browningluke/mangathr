@@ -9,7 +9,6 @@ on:
       - "docs/**"
       - ".github/**"
       - ".idea/**"
-      - "examples/**"
       - "*.md"
       - ".gitignore"
 
@@ -22,7 +21,11 @@ env:
 #   jxl   alpine + libjxl-tools (cjxl)     :jxl  :X.Y.Z-jxl  :<branch>-jxl  :sha-abc1234-jxl
 # :latest/:mini/:jxl only move on a release tag, never on a branch push.
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -78,6 +81,11 @@ jobs:
           flavor: |
             latest=false
 
+      # .git isn't in the build context (.dockerignore), so pass the commit in
+      - name: Short commit
+        id: commit
+        run: echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
       # Build and push Docker image with Buildx (don't push on PR)
       # https://github.com/docker/build-push-action
       - name: Build and push Docker image
@@ -87,7 +95,9 @@ jobs:
           context: .
           file: "docker/build/Dockerfile"
           target: ${{ matrix.variant }}
-          build-args: VERSION=${{ github.ref_name }}
+          build-args: |
+            VERSION=${{ github.ref_name }}
+            COMMIT=${{ steps.commit.outputs.sha }}
           platforms: linux/amd64,linux/arm64/v8
           push: true
           tags: ${{ steps.meta.outputs.tags }}
