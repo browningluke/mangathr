@@ -12,6 +12,7 @@ import (
 	"strings"
 	"text/template"
 	"time"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 
@@ -68,6 +69,9 @@ func newDiscord(n *yaml.Node) (Sender, error) {
 	if c.WebhookURL == "" {
 		return nil, errors.New("webhookURL is required")
 	}
+	if !c.Embed && c.Template.Message == "" {
+		return nil, errors.New("template.message is required when embed is false")
+	}
 	d := &discord{url: c.WebhookURL, embed: c.Embed, color: c.Template.Color}
 	var err error
 	for _, f := range []struct {
@@ -94,9 +98,9 @@ func (d *discord) Send(ctx context.Context, data any) error {
 		errs = append(errs, err)
 		return s
 	}
-	var payload any = map[string]string{"content": render(d.message)}
+	var payload any
 	if d.embed {
-		embed := map[string]any{"title": render(d.title), "description": render(d.desc)}
+		embed := map[string]any{"title": render(d.title), "description": fit(render(d.desc), 4096)}
 		if d.color != 0 {
 			embed["color"] = d.color
 		}
@@ -104,6 +108,8 @@ func (d *discord) Send(ctx context.Context, data any) error {
 			embed["footer"] = map[string]string{"text": f}
 		}
 		payload = map[string]any{"embeds": []any{embed}}
+	} else {
+		payload = map[string]string{"content": fit(render(d.message), 2000)}
 	}
 	if err := errors.Join(errs...); err != nil {
 		return err
@@ -117,6 +123,27 @@ func (d *discord) Send(ctx context.Context, data any) error {
 		err = fmt.Errorf("HTTP %d", code)
 	}
 	return err
+}
+
+// fit cuts s to at most limit characters (Discord rejects longer fields),
+// dropping whole lines from the end and saying how many were dropped.
+// ponytail: counts runes; Discord counts UTF-16 units, so astral-plane text
+// (some emoji) can still overflow. A single line longer than limit is dropped whole.
+func fit(s string, limit int) string {
+	if utf8.RuneCountInString(s) <= limit {
+		return s
+	}
+	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	used := 0
+	for i, l := range lines {
+		more := fmt.Sprintf("…and %d more", len(lines)-i)
+		n := utf8.RuneCountInString(l) + 1
+		if used+n+utf8.RuneCountInString(more) > limit {
+			return strings.Join(append(lines[:i:i], more), "\n")
+		}
+		used += n
+	}
+	return strings.Join(lines, "\n") // only trailing newlines were over
 }
 
 // --- webhook ---

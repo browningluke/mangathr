@@ -3,6 +3,7 @@ package hook
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -76,8 +78,8 @@ func TestDispatcher(t *testing.T) {
 	if err := d.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	a := (*sent["agg"])[0].(Aggregate)
-	if len(a.Items) != 3 || a.ChapterCount != 2 || a.ErrorCount != 1 || a.MangaCount != 2 {
+	a := (*sent["agg"])[0].(Aggregate) // A's "0 new" success is counted but not listed
+	if len(a.Items) != 2 || a.ChapterCount != 2 || a.ErrorCount != 1 || a.MangaCount != 2 {
 		t.Errorf("aggregate: %+v", a)
 	}
 
@@ -95,8 +97,9 @@ func TestValidation(t *testing.T) {
 - {type: exec, name: c, on: [bad.event], command: x}
 - {type: webhook, name: d, on: [update.success]}
 - {type: exec, name: e, on: [update.success], command: x, args: ["{{ .Broken "]}
+- {type: discord, name: f, on: [update.success], webhookURL: x}
 `))
-	for _, want := range []string{"unknown type", "name is required", "at least one event", "bad.event", "url is required", "args[0]"} {
+	for _, want := range []string{"unknown type", "name is required", "at least one event", "bad.event", "url is required", "args[0]", "template.message is required"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("missing %q in %v", want, err)
 		}
@@ -139,6 +142,21 @@ func TestHTTPTypes(t *testing.T) {
 		bodies[0] != `{"embeds":[{"color":5,"description":"ch 3","title":"T"}]}` ||
 		bodies[1] != `{"path": "/p"}` || auths[1] != "Bearer Mangadex" {
 		t.Errorf("bodies=%q auths=%q", bodies, auths)
+	}
+}
+
+func TestFit(t *testing.T) {
+	var b strings.Builder
+	for range 200 {
+		b.WriteString("• **Some Long Manga Title Ünïcode**: 0 new\n")
+	}
+	got := fit(b.String(), 4096)
+	kept := strings.Count(got, "\n")
+	if n := utf8.RuneCountInString(got); n > 4096 || n < 4000 || !strings.HasSuffix(got, fmt.Sprintf("\n…and %d more", 200-kept)) {
+		t.Errorf("%d runes, %d lines kept, ends %q", n, kept, got[len(got)-30:])
+	}
+	if fit("short\n", 10) != "short\n" || fit(strings.Repeat("x", 20), 15) != "…and 1 more" {
+		t.Error("fit edge cases")
 	}
 }
 
