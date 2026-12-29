@@ -29,7 +29,7 @@ $ go install github.com/browningluke/mangathr/v3/cmd/mangathr@latest   # Go
 
 Pre-built binaries for common UNIX OS/arch combinations are on the [releases](https://github.com/browningluke/mangathr/releases) page. They have no external dependencies.
 
-**Docker**: images are on [Docker Hub](https://hub.docker.com/r/browningluke/mangathr) and [ghcr.io](https://github.com/browningluke/mangathr/pkgs/container/mangathr). Mount `/config` (config file and SQLite database) and `/data` (downloads). There's an example [docker-compose.yml](docker/production/docker-compose.yml).
+**Docker**: images are on [Docker Hub](https://hub.docker.com/r/browningluke/mangathr) and [ghcr.io](https://github.com/browningluke/mangathr/pkgs/container/mangathr). Mount `/config` (config file and SQLite database) and `/data` (downloads). The image sets `MANGATHR_CONFIG=/config/config` and `MANGATHR_DATA=/data` as defaults; `download.path` or `database.sqlite.path` in your config file still win. There's an example [docker-compose.yml](docker/production/docker-compose.yml).
 
 | Image | Contents | Tags (moving) | Tags (pinned) |
 |---|---|---|---|
@@ -57,8 +57,9 @@ mangathr config   path|show|init|edit       Manage the config file
 mangathr sources                            List sources and what they support
 
 Global flags:
-  --config PATH      config file (default $MANGATHR_CONFIG, else ~/.config/mangathr/config)
-  --set key=value    override any config value, e.g. --set download.format=dir (repeatable)
+  --config PATH      config file (default $MANGATHR_CONFIG, else $XDG_CONFIG_HOME/mangathr/config,
+                     else ~/.config/mangathr/config)
+  --set key=value    override a config value, e.g. --set download.format=dir (repeatable)
   -l, --log-level    debug|info|warn|error|off
 ```
 
@@ -95,10 +96,12 @@ mangathr untrack berserk -y
 Run `mangathr config init` to write a commented [example config](examples/config.yml) to the default path. Every key is optional. `mangathr config show` prints the effective config with secrets redacted.
 
 Values are resolved in this order, last wins:
-1. Defaults.
-2. The config file.
-3. `MANGATHR_*` environment variables. The path is uppercased with `_` between levels: `MANGATHR_DATABASE_POSTGRES_PASSWORD` sets `database.postgres.password`. There are two shortcuts: `MANGATHR_DATA` sets `download.path`, and `MANGATHR_CONFIG` picks the config file. Variables whose first part isn't a config section (`database`, `download`, `update`, `logLevel`, `sources`, `hooks`) are ignored, so Kubernetes service variables such as `MANGATHR_POSTGRESQL_PORT` don't break loading.
+1. Defaults. `database.sqlite.path` defaults to `db.sqlite` beside the config file, and `download.path` to `$MANGATHR_DATA` if set, else `./mangathr`.
+2. The config file. A value can read an environment variable with `${VAR}` (an unset `VAR` is an error), e.g. `webhookURL: ${DISCORD_WEBHOOK}`. This is how hooks, which env vars and `--set` can't reach, get secrets.
+3. `MANGATHR_*` environment variables. The path is uppercased with `_` between levels: `MANGATHR_DATABASE_POSTGRES_PASSWORD` sets `database.postgres.password`, and `MANGATHR_LOGLEVEL` (or `MANGATHR_LOG_LEVEL`) sets `logLevel`. `MANGATHR_CONFIG` picks the config file. Variables that don't name a config key, and anything inside `hooks`, are ignored (logged at `debug`), so most Kubernetes service variables such as `MANGATHR_POSTGRESQL_PORT` don't break loading. A Service whose name maps onto a real key still can (`mangathr-database-postgres` injects `MANGATHR_DATABASE_POSTGRES_PORT=tcp://…`); set `enableServiceLinks: false` on the pod to rule this out.
 4. `--set key=value` flags. Lists are written as `--set sources.mangadex.languages=[en,fr]`.
+
+If the config file is missing, mangathr runs on defaults and logs it (a warning when the path came from `--config` or `MANGATHR_CONFIG`, e.g. a mis-mounted `/config`).
 
 ```yaml
 logLevel: warn
@@ -270,7 +273,7 @@ database:
   driver: sqlite                # sqlite | postgres
   autoMigrate: true             # sqlite always migrates
   sqlite:
-    path: ~/.config/mangathr/db.sqlite
+    # path: db.sqlite           # default: beside the config file
   postgres:
     host: 127.0.0.1
     port: 5432

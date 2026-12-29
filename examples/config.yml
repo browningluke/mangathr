@@ -1,6 +1,7 @@
 # mangathr config. Every key is optional; the values shown are the defaults.
-# Any key can also be set with --set a.b=c or an env var: MANGATHR_DATABASE_POSTGRES_PASSWORD=...
-# (MANGATHR_DATA sets download.path; MANGATHR_CONFIG picks this file.)
+# Any key outside a list (so not hooks) can also be set with --set a.b=c or an env var:
+# MANGATHR_DATABASE_POSTGRES_PASSWORD=... (MANGATHR_CONFIG picks this file.)
+# Values in this file can use ${VAR} to read an env var, e.g. webhookURL: ${DISCORD_WEBHOOK}.
 
 logLevel: warn                 # debug | info | warn | error | off
 
@@ -8,7 +9,7 @@ database:
   driver: sqlite               # sqlite | postgres
   autoMigrate: true            # (sqlite always migrates)
   sqlite:
-    path: ~/.config/mangathr/db.sqlite
+    # path: db.sqlite          # default: beside this config file
   postgres:
     host: 127.0.0.1
     port: 5432
@@ -20,7 +21,7 @@ database:
     createDatabase: true
 
 download:
-  path: ./mangathr             # `download` writes here
+  # path: ./mangathr           # `download` writes here (default: $MANGATHR_DATA, else ./mangathr)
   updatePath: ""               # `update` writes here (empty = path)
   format: cbz                  # cbz | dir
   # Filename template: {var} or {var:prefix<.>suffix}; a block vanishes when var is empty.
@@ -84,7 +85,7 @@ hooks: []
 #    aggregate: true           # one message per run instead of per event
 #    fireIfEmpty: false        # skip when nothing was downloaded (errors always fire)
 #    abortOnError: false       # fail the chapter/run if the hook fails
-#    webhookURL: https://discord.com/api/webhooks/...
+#    webhookURL: ${DISCORD_WEBHOOK}   # e.g. from a Kubernetes Secret
 #    embed: true               # false: send template.message (required) as plain text
 #    template:                 # over-long text is cut to Discord's limit with "…and N more"
 #      title: mangathr

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -25,6 +26,9 @@ type Config struct {
 	// Plugin sections, decoded by their owners via Decode.
 	Sources map[string]yaml.Node `yaml:"sources"`
 	Hooks   []yaml.Node          `yaml:"hooks"`
+
+	// Skipped lists MANGATHR_* env vars (without the prefix) that aren't config keys.
+	Skipped []string `yaml:"-"`
 }
 
 type Database struct {
@@ -102,9 +106,8 @@ func Default() Config {
 	var c Config
 	c.LogLevel = "warn"
 
-	c.Database.Driver = "sqlite"
+	c.Database.Driver = "sqlite" // SQLite.Path defaults to beside the config file; see Load
 	c.Database.AutoMigrate = true
-	c.Database.SQLite.Path = filepath.Join(Dir(), "db.sqlite")
 	c.Database.Postgres = Postgres{
 		Host: "127.0.0.1", Port: 5432, User: "mangathr", DBName: "mangathr",
 		SSLMode: "disable", CreateDatabase: true,
@@ -131,37 +134,83 @@ func Default() Config {
 	return c
 }
 
-// sections are Config's top-level keys, lowercased: the only env vars Load applies.
-var sections = func() []string {
-	t := reflect.TypeFor[Config]()
-	out := make([]string, t.NumField())
-	for i := range out {
-		out[i] = strings.ToLower(t.Field(i).Tag.Get("yaml"))
+// known reports whether the lowercased key path names a field of t. Anything
+// under a plugin section (a yaml.Node) counts: its owner validates it.
+func known(t reflect.Type, keys []string) bool {
+	for _, k := range keys {
+		switch {
+		case t == nodeType:
+			return true
+		case t.Kind() == reflect.Map:
+			t = t.Elem()
+		case t.Kind() == reflect.Struct:
+			fields := map[string]reflect.StructField{}
+			collect(t, fields)
+			f, ok := fields[k]
+			if !ok {
+				return false
+			}
+			t = f.Type
+		default:
+			return false
+		}
 	}
-	return out
-}()
+	return true
+}
 
-// Load reads path (missing file = defaults), applies env (MANGATHR_* entries of
-// environ) and then sets ("a.b=c"), decodes onto Default() and validates.
+var envRef = regexp.MustCompile(`\$\{(\w+)\}`)
+
+// expandEnv replaces ${VAR} in the scalar values under n with VAR from env.
+// An unset VAR is an error, so a missing Secret doesn't become an empty value.
+func expandEnv(n *yaml.Node, env map[string]string) error {
+	var errs []error
+	if n.Kind == yaml.ScalarNode {
+		n.Value = envRef.ReplaceAllStringFunc(n.Value, func(m string) string {
+			v, ok := env[m[2:len(m)-1]]
+			if !ok {
+				errs = append(errs, fmt.Errorf("%s is not set (line %d)", m, n.Line))
+			}
+			return v
+		})
+	}
+	for _, c := range n.Content {
+		errs = append(errs, expandEnv(c, env))
+	}
+	return errors.Join(errs...)
+}
+
+// Load reads path (missing file = defaults), expands ${VAR} references in it,
+// applies env (MANGATHR_* entries of environ) and then sets ("a.b=c"), decodes
+// onto Default() and validates.
 func Load(path string, sets, environ []string) (*Config, error) {
 	root, err := readNode(path)
 	if err != nil {
 		return nil, err
 	}
+	env := map[string]string{}
+	for _, kv := range environ {
+		k, v, _ := strings.Cut(kv, "=")
+		env[k] = v
+	}
+	if err := expandEnv(root, env); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 
+	var skipped []string
 	for _, kv := range environ {
 		k, v, _ := strings.Cut(kv, "=")
 		rest, ok := strings.CutPrefix(k, "MANGATHR_")
 		switch {
-		case !ok || rest == "CONFIG":
+		case !ok || rest == "CONFIG" || rest == "DATA":
 			continue
-		case rest == "DATA":
-			k = "download.path"
+		case rest == "LOG_LEVEL":
+			k = "logLevel"
 		default:
 			k = strings.ToLower(strings.ReplaceAll(rest, "_", "."))
-			// Not ours: e.g. Kubernetes service links for a "mangathr-postgresql"
-			// Service (MANGATHR_POSTGRESQL_PORT=tcp://…).
-			if !slices.Contains(sections, strings.SplitN(k, ".", 2)[0]) {
+			// Not a config key: e.g. Kubernetes service links for a "mangathr-postgresql"
+			// Service (MANGATHR_POSTGRESQL_PORT=tcp://…), or list entries such as hooks.
+			if !known(reflect.TypeFor[Config](), strings.Split(k, ".")) {
+				skipped = append(skipped, rest)
 				continue
 			}
 		}
@@ -179,14 +228,31 @@ func Load(path string, sets, environ []string) (*Config, error) {
 		}
 	}
 
+	// Path defaults come from where mangathr runs, not from env overrides, so
+	// the file still wins in the Docker image (which sets MANGATHR_CONFIG/DATA).
 	c := Default()
+	c.Database.SQLite.Path = filepath.Join(filepath.Dir(path), "db.sqlite")
+	if d := env["MANGATHR_DATA"]; d != "" {
+		c.Download.Path = d
+	}
 	if err := Decode(root, &c); err != nil {
 		if isV2(root) {
 			err = errors.Join(err, errors.New("this looks like a mangathr v2 config; see MIGRATING.md for the v3 format, "+
-				"or point v3 at a separate file with --config or MANGATHR_CONFIG"))
+				"or point v3 at a separate file with --config or MANGATHR_CONFIG (and set database.sqlite.path if it's in another folder)"))
 		}
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	c.Skipped = skipped
+	// Source names are matched case-insensitively, like every other key.
+	srcs := map[string]yaml.Node{}
+	for k, v := range c.Sources {
+		l := strings.ToLower(k)
+		if _, dup := srcs[l]; dup {
+			return nil, fmt.Errorf("%s: sources.%s: set twice", path, l)
+		}
+		srcs[l] = v
+	}
+	c.Sources = srcs
 	c.Database.SQLite.Path = expand(c.Database.SQLite.Path)
 	c.Download.Path = expand(c.Download.Path)
 	if c.Download.UpdatePath == "" {
