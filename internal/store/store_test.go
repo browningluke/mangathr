@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -35,8 +36,11 @@ func TestTrackListUntrack(t *testing.T) {
 	}
 
 	got, err := s.Find(ctx, "mangadex", "abc") // source is case-insensitive
-	if err != nil || got == nil || len(got.Edges.Chapters) != 3 || got.ExcludedGroups[0] != "Bad" {
+	if err != nil || got == nil || got.ExcludedGroups[0] != "Bad" {
 		t.Fatalf("find: %+v %v", got, err)
+	}
+	if ids, err := s.SeenIDs(ctx, got); err != nil || len(ids) != 3 {
+		t.Fatalf("seen: %v %v", ids, err)
 	}
 	if none, err := s.Find(ctx, "Cubari", "abc"); none != nil || err != nil {
 		t.Fatalf("wrong source matched: %v %v", none, err)
@@ -69,8 +73,29 @@ func TestOpensLegacySchema(t *testing.T) {
 	}
 	db.Close()
 
-	all, err := open(t, path).List(context.Background())
-	if err != nil || len(all) != 1 || all[0].MangaID != "uuid-1" || len(all[0].Edges.Chapters) != 1 {
+	s := open(t, path)
+	all, err := s.List(context.Background())
+	if err != nil || len(all) != 1 || all[0].MangaID != "uuid-1" {
 		t.Fatalf("legacy: %+v %v", all, err)
+	}
+	if ids, _ := s.SeenIDs(context.Background(), all[0]); len(ids) != 1 {
+		t.Fatalf("legacy chapters: %v", ids)
+	}
+}
+
+func TestLock(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "db.sqlite")
+	first := open(t, path)
+	if err := first.Lock(ctx); err != nil {
+		t.Fatal(err)
+	}
+	second := open(t, path)
+	if err := second.Lock(ctx); !errors.Is(err, ErrLocked) {
+		t.Fatalf("second run should be locked out: %v", err)
+	}
+	first.Close()
+	if err := second.Lock(ctx); err != nil {
+		t.Fatalf("lock not released on close: %v", err)
 	}
 }

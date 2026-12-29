@@ -24,6 +24,18 @@ doesn't stop the update, but makes the command fail at the end.
 Exits non-zero if any manga or chapter failed.`,
 		RunE: withApp(func(cmd *cobra.Command, args []string, a *core.App) error {
 			ctx := cmd.Context()
+			jobs := o.jobs
+			if jobs == 0 {
+				jobs = a.Cfg.Update.Concurrency
+			}
+			if jobs < 1 {
+				return errors.New("--jobs must be at least 1")
+			}
+			if !o.dryRun {
+				if err := a.Lock(ctx); err != nil {
+					return err
+				}
+			}
 			var synced []core.SyncReport
 			var syncErr error
 			if o.sync {
@@ -37,16 +49,15 @@ Exits non-zero if any manga or chapter failed.`,
 			if err != nil {
 				return errors.Join(syncErr, err)
 			}
-			if len(ms) == 0 {
-				if len(args) > 0 {
-					return errors.Join(syncErr, errors.New("no tracked manga match"))
-				}
-				fmt.Fprintln(a.Out, "Nothing tracked yet; see mangathr track --help.")
-				return syncErr
+			if len(ms) == 0 && len(args) > 0 {
+				return errors.Join(syncErr, errors.New("no tracked manga match"))
 			}
-			jobs := o.jobs
-			if jobs == 0 {
-				jobs = a.Cfg.Update.Concurrency
+			if len(ms) == 0 {
+				fmt.Fprintln(a.Out, "Nothing tracked yet; see mangathr track --help.")
+				if global.json {
+					return errors.Join(syncErr, printUpdate(synced, []core.Report{}, o.sync))
+				}
+				return syncErr
 			}
 
 			if !o.dryRun {
@@ -55,7 +66,9 @@ Exits non-zero if any manga or chapter failed.`,
 				}
 			}
 			reports := a.Update(ctx, ms, jobs, o.dryRun)
-			flushErr := a.Hooks.Flush(ctx)
+			fctx, cancel := core.Detached(ctx) // summaries still go out after an interrupt
+			flushErr := a.Hooks.Flush(fctx)
+			cancel()
 
 			var found, got, failed int
 			for _, r := range reports {
@@ -66,11 +79,7 @@ Exits non-zero if any manga or chapter failed.`,
 				}
 			}
 			if global.json {
-				var out any = reports
-				if o.sync {
-					out = map[string]any{"sync": synced, "update": reports}
-				}
-				if err := printJSON(out); err != nil {
+				if err := printUpdate(synced, reports, o.sync); err != nil {
 					return err
 				}
 			} else {
@@ -88,7 +97,7 @@ Exits non-zero if any manga or chapter failed.`,
 				}
 			}
 			if failed > 0 {
-				return errors.Join(syncErr, fmt.Errorf("%w (%d manga)", core.ErrFailures, failed), flushErr)
+				return errors.Join(syncErr, fmt.Errorf("update finished with failures (%d manga)", failed), flushErr)
 			}
 			return errors.Join(syncErr, ctx.Err(), flushErr)
 		}),
@@ -98,4 +107,11 @@ Exits non-zero if any manga or chapter failed.`,
 	cmd.Flags().BoolVar(&o.sync, "sync", false, "run mangathr sync first (track newly followed/listed manga)")
 	jsonFlag(cmd)
 	return cmd
+}
+
+func printUpdate(synced []core.SyncReport, reports []core.Report, withSync bool) error {
+	if withSync {
+		return printJSON(map[string]any{"sync": synced, "update": reports})
+	}
+	return printJSON(reports)
 }

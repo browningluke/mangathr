@@ -38,6 +38,9 @@ downloads chapters released from now on. Use --from or --all to backfill.`,
 			if err != nil {
 				return err
 			}
+			if err := a.Lock(ctx); err != nil {
+				return err
+			}
 			m, err := pickManga(ctx, s, args[1])
 			if err != nil {
 				return err
@@ -106,6 +109,9 @@ func untrackCmd() *cobra.Command {
 case-insensitively (substring). With no arguments, pick from a list.`,
 		RunE: withApp(func(cmd *cobra.Command, args []string, a *core.App) error {
 			ctx := cmd.Context()
+			if err := a.Lock(ctx); err != nil {
+				return err
+			}
 			ms, err := a.Tracked(ctx, src, args)
 			if err != nil {
 				return err
@@ -154,9 +160,22 @@ func listCmd() *cobra.Command {
 		Use:   "list [filter]...",
 		Short: "List tracked manga",
 		RunE: withApp(func(cmd *cobra.Command, args []string, a *core.App) error {
-			ms, err := a.Tracked(cmd.Context(), src, args)
+			ctx := cmd.Context()
+			ms, err := a.Tracked(ctx, src, args)
 			if err != nil {
 				return err
+			}
+			db, err := a.DB(ctx)
+			if err != nil {
+				return err
+			}
+			counts := make([]int, len(ms))
+			for i, m := range ms {
+				ids, err := db.SeenIDs(ctx, m)
+				if err != nil {
+					return err
+				}
+				counts[i] = len(ids)
 			}
 			if global.json {
 				type row struct {
@@ -171,7 +190,7 @@ func listCmd() *cobra.Command {
 				}
 				out := make([]row, len(ms))
 				for i, m := range ms {
-					out[i] = row{m.Source, m.MangaID, m.Title, m.Mapping, len(m.Edges.Chapters),
+					out[i] = row{m.Source, m.MangaID, m.Title, m.Mapping, counts[i],
 						m.FilteredGroups, m.ExcludedGroups, m.RegisteredOn.Format("2006-01-02")}
 				}
 				return printJSON(out)
@@ -185,7 +204,7 @@ func listCmd() *cobra.Command {
 				for _, g := range m.ExcludedGroups {
 					groups = append(groups, "-"+g)
 				}
-				rows[i] = []string{m.Source, m.Title, m.Mapping, strconv.Itoa(len(m.Edges.Chapters)), strings.Join(groups, " ")}
+				rows[i] = []string{m.Source, m.Title, m.Mapping, strconv.Itoa(counts[i]), strings.Join(groups, " ")}
 			}
 			ui.Table(os.Stdout, []string{"SOURCE", "TITLE", "DIR", "CHAPTERS", "GROUPS"}, rows)
 			return nil

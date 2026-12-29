@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/browningluke/mangathr/v3/internal/download"
@@ -49,8 +50,18 @@ func (a *App) Track(ctx context.Context, s Src, m source.Manga, o TrackOpts) (*s
 	if dir == "" {
 		dir = m.Title
 	}
+	dir = download.Clean(dir)
+	all, err := db.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range all {
+		if strings.EqualFold(t.Mapping, dir) { // case-insensitive filesystems (macOS) collide too
+			slog.Warn("directory already used by another tracked manga; their chapters will mix", "dir", dir, "other", t.Title, "source", t.Source)
+		}
+	}
 	return db.Track(ctx, store.Manga{
-		MangaID: m.ID, Source: s.Display, Title: m.Title, Mapping: download.Clean(dir),
+		MangaID: m.ID, Source: s.Display, Title: m.Title, Mapping: dir,
 		FilteredGroups: o.Include, ExcludedGroups: o.Exclude,
 	}, seen)
 }

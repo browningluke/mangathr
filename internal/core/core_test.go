@@ -23,9 +23,10 @@ import (
 
 // fakeSource serves a mutable chapter list; pages come from an httptest server.
 type fakeSource struct {
-	mu    sync.Mutex
-	chs   []source.Chapter
-	pages string
+	mu      sync.Mutex
+	chs     []source.Chapter
+	pages   string
+	onPages func(source.Chapter) error // optional
 }
 
 var fake = &fakeSource{}
@@ -45,7 +46,12 @@ func (f *fakeSource) Chapters(context.Context, source.Manga) ([]source.Chapter, 
 	defer f.mu.Unlock()
 	return append([]source.Chapter(nil), f.chs...), nil
 }
-func (f *fakeSource) Pages(context.Context, source.Chapter) ([]source.Page, error) {
+func (f *fakeSource) Pages(_ context.Context, c source.Chapter) ([]source.Page, error) {
+	if f.onPages != nil {
+		if err := f.onPages(c); err != nil {
+			return nil, err
+		}
+	}
 	return []source.Page{{URL: f.pages}, {URL: f.pages}}, nil
 }
 func (f *fakeSource) Settings() source.Common { return source.Common{} }
@@ -63,6 +69,7 @@ func newApp(t *testing.T, hooks string, sets ...string) (*App, string) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("\x89PNG\r\n\x1a\n")) }))
 	t.Cleanup(srv.Close)
 	fake.pages = srv.URL
+	fake.onPages = nil
 
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config")
@@ -123,7 +130,15 @@ func TestTrackUpdateFlow(t *testing.T) {
 		t.Fatalf("dry run: %+v", reports[0])
 	}
 
+	var out bytes.Buffer
+	a.Out = &out
 	reports = a.Update(ctx, ms, 2, false)
+	a.Out = io.Discard
+	for _, l := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		if !strings.HasPrefix(l, "Fake: Series | ") { // -j > 1 streams, each line tagged with its manga
+			t.Errorf("unprefixed line %q", l)
+		}
+	}
 	r := reports[0]
 	if r.New != 2 || r.Failed() || len(r.Results) != 2 || r.Results[0].Chapter.Num != "3" {
 		t.Fatalf("update: %+v", r)
@@ -220,11 +235,86 @@ func TestSync(t *testing.T) {
 	}
 	ms, _ := a.Tracked(ctx, "", nil)
 	var ids []string
+	db, _ := a.DB(ctx)
 	for _, m := range ms {
-		ids = append(ids, m.MangaID+":"+strconv.Itoa(len(m.Edges.Chapters)))
+		seen, _ := db.SeenIDs(ctx, m)
+		ids = append(ids, m.MangaID+":"+strconv.Itoa(len(seen)))
 	}
 	slices.Sort(ids)
 	if strings.Join(ids, " ") != "m1:1 m2:1" { // m2 tracked from now on (ch1 seen), "gone" pruned
 		t.Fatalf("after sync: %v", ids)
+	}
+}
+
+func seenIDs(t *testing.T, a *App) []string {
+	t.Helper()
+	ctx := context.Background()
+	db, _ := a.DB(ctx)
+	ms, _ := a.Tracked(ctx, "", nil)
+	ids, err := db.SeenIDs(ctx, ms[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// An interrupted update (SIGTERM, eviction) must still record the chapters it
+// finished, or the next run downloads them again as "[id]" duplicates.
+func TestUpdateInterruptedKeepsFinishedChapters(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	a, _ := newApp(t, "  []")
+	s, _ := a.Source("fake")
+	fake.chs = nil
+	if _, err := a.Track(ctx, s, source.Manga{ID: "m1", Title: "Fake: Series"}, TrackOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	fake.chs = []source.Chapter{ch("2", 2, "A"), ch("1", 1, "A")}
+	fake.onPages = func(c source.Chapter) error {
+		if c.Num == "2" {
+			cancel()
+			return context.Canceled
+		}
+		return nil
+	}
+	ms, _ := a.Tracked(ctx, "", nil)
+	if r := a.Update(ctx, ms, 1, false)[0]; !r.Failed() || r.Results[0].Err != "" {
+		t.Fatalf("%+v", r)
+	}
+	if ids := seenIDs(t, a); !slices.Equal(ids, []string{"c1"}) {
+		t.Fatalf("seen after interrupt: %v", ids)
+	}
+}
+
+// A chapter that is on disk but whose abortOnError hook failed is reported as
+// failed, yet marked seen (retrying would only duplicate the file), and
+// update.error counts it.
+func TestUpdateHookFailureStillMarksSeen(t *testing.T) {
+	ctx := context.Background()
+	log := filepath.Join(t.TempDir(), "hook.log")
+	a, _ := newApp(t, `
+  - {type: exec, name: bad, on: [download.chapter], abortOnError: true, command: "false"}
+  - type: exec
+    name: log
+    on: [update.error]
+    command: sh
+    args: ["-c", 'echo "$0" >> `+log+`', "{{ .Event }} {{ .Chapter.Count }}"]
+`)
+	s, _ := a.Source("fake")
+	fake.chs = nil
+	if _, err := a.Track(ctx, s, source.Manga{ID: "m1", Title: "Fake: Series"}, TrackOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	fake.chs = []source.Chapter{ch("1", 1, "A")}
+	ms, _ := a.Tracked(ctx, "", nil)
+	if r := a.Update(ctx, ms, 1, false)[0]; !r.Failed() {
+		t.Fatalf("hook failure not reported: %+v", r)
+	}
+	if ids := seenIDs(t, a); !slices.Equal(ids, []string{"c1"}) {
+		t.Fatalf("seen: %v", ids)
+	}
+	if b, _ := os.ReadFile(log); strings.TrimSpace(string(b)) != "update.error 1" {
+		t.Errorf("hook log: %q", b)
 	}
 }

@@ -91,6 +91,16 @@ func (a *App) DB(ctx context.Context) (*store.Store, error) {
 	return a.db, a.dbErr
 }
 
+// Lock opens the database and makes this the only run writing to it (and to
+// download.updatePath) until Close. Commands that change tracked manga call it first.
+func (a *App) Lock(ctx context.Context) error {
+	db, err := a.DB(ctx)
+	if err != nil {
+		return err
+	}
+	return db.Lock(ctx)
+}
+
 func (a *App) Close() error {
 	if a.db != nil {
 		return a.db.Close()
@@ -141,6 +151,9 @@ type DownloadOpts struct {
 	// Unseen marks chs as known-new (update): if a chapter's name is already
 	// taken on disk, it's a different chapter, so it gets a suffix instead of being skipped.
 	Unseen bool
+	// Seen is called for each chapter as soon as it is on disk, even if a later
+	// step (external metadata, an abortOnError hook) failed. Its error is added to the result.
+	Seen func(source.Chapter) error
 }
 
 // Download fetches chs (oldest first) into dir, reporting to w.
@@ -165,10 +178,21 @@ func (a *App) Download(ctx context.Context, w io.Writer, s Src, series, dir stri
 			out = append(out, Result{Chapter: c, Path: a.DL.Path(job)})
 			continue
 		}
-		out = append(out, a.chapter(ctx, w, s, job, o.Bars))
+		r := a.chapter(ctx, w, s, job, o.Bars)
+		if o.Seen != nil && OnDisk(r) {
+			if err := o.Seen(c); err != nil {
+				r.Err = strings.TrimPrefix(r.Err+"; saving chapter: "+err.Error(), "; ")
+				failLine(w, source.Label(c), err)
+			}
+		}
+		out = append(out, r)
 	}
 	return out
 }
+
+// OnDisk reports whether r's chapter is in place (downloaded or already there),
+// even if a step after writing it failed.
+func OnDisk(r Result) bool { return r.Skipped || r.Path != "" }
 
 func (a *App) chapter(ctx context.Context, w io.Writer, s Src, job download.Job, bars bool) Result {
 	r := Result{Chapter: job.Chapter}
@@ -208,7 +232,7 @@ func (a *App) chapter(ctx context.Context, w io.Writer, s Src, job download.Job,
 		Lang: job.Chapter.Lang, Groups: strings.Join(job.Chapter.Groups, ", "), Count: 1,
 		SizeBefore: st.Before, SizeAfter: st.After}
 	if err := a.Hooks.Fire(ctx, hook.DownloadChapter, hc); err != nil {
-		r.Err = err.Error() // abortOnError hook: chapter counts as failed and is retried next update
+		r.Err = err.Error() // abortOnError hook: reported as failed; the file stays and is marked seen
 		failLine(w, label, err)
 	}
 	return r
