@@ -20,6 +20,10 @@ $ mangathr <COMMAND> -s SOURCE QUERY
 - [Metadata Agents](#metadata-agents)
 - [Branch status](#branch-status)
 
+## ⚠️ Deprecated branch
+
+This branch (`v2`) is deprecated. It will still receive security updates, but no new features. It has been superseded by [v3](https://github.com/browningluke/mangathr/tree/v3).
+
 ## Installation
 
 ### Homebrew
