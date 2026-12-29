@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
-	"text/tabwriter"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/huh"
@@ -89,12 +89,57 @@ func options(opts []string) []huh.Option[int] {
 
 // Table writes rows aligned under headers.
 func Table(w io.Writer, headers []string, rows [][]string) {
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, strings.Join(headers, "\t"))
-	for _, r := range rows {
-		fmt.Fprintln(tw, strings.Join(r, "\t"))
+	table(w, headers, rows, Width())
+}
+
+// table aligns columns by display width (CJK-safe) and leaves out columns
+// that are empty in every row. When width > 0 and the table is too wide, the
+// widest columns are cut with "…" until it fits.
+func table(w io.Writer, headers []string, rows [][]string, width int) {
+	const gap, minCol = 2, 8
+	all := append([][]string{headers}, rows...)
+	for i := len(headers) - 1; i >= 0 && len(rows) > 0; i-- {
+		if !slices.ContainsFunc(rows, func(r []string) bool { return r[i] != "" }) {
+			for j := range all {
+				all[j] = slices.Delete(slices.Clone(all[j]), i, i+1)
+			}
+		}
 	}
-	tw.Flush()
+	headers = all[0]
+	cols := make([]int, len(headers))
+	for _, r := range all {
+		for i, c := range r {
+			cols[i] = max(cols[i], runewidth.StringWidth(c))
+		}
+	}
+	total := gap * (len(cols) - 1)
+	for _, c := range cols {
+		total += c
+	}
+	for width > 0 && total > width {
+		widest := 0
+		for i := range cols {
+			if cols[i] > cols[widest] {
+				widest = i
+			}
+		}
+		if cols[widest] <= minCol {
+			break // ponytail: can't shrink further; let the terminal wrap
+		}
+		cols[widest]--
+		total--
+	}
+	for _, r := range all {
+		var b strings.Builder
+		for i, c := range r {
+			c = runewidth.Truncate(c, cols[i], "…")
+			if i < len(r)-1 {
+				c = runewidth.FillRight(c, cols[i]+gap)
+			}
+			b.WriteString(c)
+		}
+		fmt.Fprintln(w, strings.TrimRight(b.String(), " "))
+	}
 }
 
 // JSON writes v as indented JSON.
