@@ -196,7 +196,7 @@ sources:
 
 ### KManga
 
-Queries can be a title, a `…/title/<id>` (or episode) URL or a numeric ID. Only chapters readable without an account are listed; paid ones appear as new once they turn free. Pages are served scrambled, so each is reassembled and re-encoded.
+Queries can be a title, a `…/title/<id>` (or episode) URL or a numeric ID (a number that is no title ID is searched as a title). Only chapters readable without an account are listed; paid ones appear as new once they turn free. Pages are served scrambled, so each is reassembled and re-encoded.
 
 ```yaml
 sources:

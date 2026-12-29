@@ -119,15 +119,28 @@ type title struct {
 	Episodes []int  `json:"episode_id_list"`
 }
 
-var titleIDRe = regexp.MustCompile(`^(?:.*/title/)?(\d+)(?:/.*)?$`)
+var (
+	titleURLRe = regexp.MustCompile(`/title/(\d+)(?:[/?#].*)?$`)
+	digitsRe   = regexp.MustCompile(`^\d+$`)
+)
 
 func (k *KManga) Search(ctx context.Context, query string) ([]source.Manga, error) {
-	if id := titleIDRe.FindStringSubmatch(strings.TrimSpace(query)); id != nil {
+	query = strings.TrimSpace(query)
+	if id := titleURLRe.FindStringSubmatch(query); id != nil {
 		mg, err := k.Lookup(ctx, id[1])
 		if err != nil {
 			return nil, err
 		}
 		return []source.Manga{mg}, nil
+	}
+	if digitsRe.MatchString(query) {
+		// A bare number may be an ID or a title ("1122: For a Happy Marriage").
+		// Unknown IDs answer 500, so try once without retries, then search.
+		quick := *k
+		quick.http = &httpx.Client{HTTP: k.http.HTTP, Limiter: k.http.Limiter}
+		if mg, err := quick.Lookup(ctx, query); err == nil {
+			return []source.Manga{mg}, nil
+		}
 	}
 	var res struct {
 		Titles []title `json:"title_list"`
@@ -182,55 +195,67 @@ func (k *KManga) Chapters(ctx context.Context, mg source.Manga) ([]source.Chapte
 	if err != nil {
 		return nil, err
 	}
+	list := make([]string, len(t.Episodes))
+	for i, id := range t.Episodes {
+		list[i] = strconv.Itoa(id)
+	}
+	var res struct {
+		Episodes []episode `json:"episode_list"`
+	}
+	if err := k.call(ctx, "/episode/list", url.Values{"episode_id_list": {strings.Join(list, ",")}}, true, &res); err != nil {
+		return nil, err
+	}
+	sort.SliceStable(res.Episodes, func(i, j int) bool { return res.Episodes[i].Index < res.Episodes[j].Index })
 	var out []source.Chapter
-	prev := 0.0
-	for ids := range slices.Chunk(t.Episodes, 100) {
-		list := make([]string, len(ids))
-		for i, id := range ids {
-			list[i] = strconv.Itoa(id)
+	last := 0.0 // last parsed number; extras hang off it so they don't drift
+	for _, e := range res.Episodes {
+		c, ok := chapter(e, last)
+		if ok {
+			last = c.Sort
 		}
-		var res struct {
-			Episodes []episode `json:"episode_list"`
-		}
-		if err := k.call(ctx, "/episode/list", url.Values{"episode_id_list": {strings.Join(list, ",")}}, true, &res); err != nil {
-			return nil, err
-		}
-		sort.SliceStable(res.Episodes, func(i, j int) bool { return res.Episodes[i].Index < res.Episodes[j].Index })
-		for _, e := range res.Episodes {
-			c := chapter(e, prev)
-			prev = c.Sort
-			// Locked (paid) episodes are skipped; they show up as new once free.
-			if !e.locked() {
-				out = append(out, c)
-			}
+		// Locked (paid) episodes are skipped; they show up as new once free.
+		if !e.locked() {
+			out = append(out, c)
 		}
 	}
 	slices.Reverse(out) // newest first
 	return out, nil
 }
 
-// "Chapter 12", "Ep. 3.5", "Chapter 97(2)" → 12, 3.5, 97.2. Unnumbered
-// episodes (notices, extras) sit 0.5 after the one before.
-var numRe = regexp.MustCompile(`(?i)^(?:(?:chapter|ch|episode|ep)\.?\s*)?(\d+(?:\.\d+)?)(?:\s*[(（](\d+)[)）])?[:.\-–\s]*(.*)$`)
+// "Chapter 12", "Ep. 3.5", "#08", "Chapter 97(2)", "Chapter 167 Part 1",
+// "CHAPTER 288 X (PART 1)", "Chapter 41 X PART 1" → 12, 3.5, 8, 97.2, 167.1, 288.1, 41.1.
+var (
+	numRe  = regexp.MustCompile(`(?i)^(?:(?:chapter|ch|episode|ep)\.?\s*|#)?(\d+(?:\.\d+)?)(?:\s*[(（](\d+)[)）]|\s+part\s*(\d+))?[:.\-–\s]*(.*)$`)
+	partRe = regexp.MustCompile(`(?i)\bpart\s*(\d+)[)）]?$`)
+)
 
-func chapter(e episode, prev float64) source.Chapter {
-	c := source.Chapter{
+// chapter numbers e from its name; ok is false for unnumbered episodes
+// (notices, extras), which sit 0.5 after last.
+func chapter(e episode, last float64) (c source.Chapter, ok bool) {
+	c = source.Chapter{
 		ID: strconv.Itoa(e.ID), Lang: "en", Groups: []string{"KManga"},
 		URL:  fmt.Sprintf("%s/title/%d/episode/%d", site, e.TitleID, e.ID),
-		Sort: prev + 0.5, Title: e.Name,
+		Sort: last + 0.5, Title: e.Name,
 	}
 	c.Num = strconv.FormatFloat(c.Sort, 'f', -1, 64)
 	if len(e.Start) >= 10 {
 		c.Date = e.Start[:10]
 	}
-	if m := numRe.FindStringSubmatch(strings.TrimSpace(e.Name)); m != nil {
-		c.Num, c.Title = m[1], m[3]
-		if m[2] != "" && !strings.Contains(m[1], ".") {
-			c.Num += "." + m[2]
-		}
-		c.Sort, _ = strconv.ParseFloat(c.Num, 64)
+	m := numRe.FindStringSubmatch(strings.TrimSpace(e.Name))
+	if m == nil {
+		return c, false
 	}
-	return c
+	f, _ := strconv.ParseFloat(m[1], 64)
+	c.Num, c.Title = strconv.FormatFloat(f, 'f', -1, 64), m[4]
+	part := m[2] + m[3]
+	if p := partRe.FindStringSubmatch(c.Title); part == "" && p != nil {
+		part = p[1]
+	}
+	if part != "" && !strings.Contains(c.Num, ".") {
+		c.Num += "." + part
+	}
+	c.Sort, _ = strconv.ParseFloat(c.Num, 64)
+	return c, true
 }
 
 func (k *KManga) Pages(ctx context.Context, c source.Chapter) ([]source.Page, error) {

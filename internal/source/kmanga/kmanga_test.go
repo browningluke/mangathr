@@ -24,9 +24,13 @@ func fake(t *testing.T) *KManga {
 		case "/search/title":
 			res = map[string]any{"title_list": []map[string]any{{"title_id": 7, "title_name": "Seven"}}}
 		case "/web/title/detail":
-			res = map[string]any{"web_title": map[string]any{"title_name": "Seven", "episode_id_list": []int{1, 2, 3, 4, 5}}}
+			if r.URL.Query().Get("title_id") == "404" { // unknown IDs are a 500
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			res = map[string]any{"web_title": map[string]any{"title_name": "Seven", "episode_id_list": []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}}}
 		case "/episode/list":
-			if r.Method != http.MethodPost || r.PostFormValue("episode_id_list") != "1,2,3,4,5" {
+			if r.Method != http.MethodPost || r.PostFormValue("episode_id_list") != "1,2,3,4,5,6,7,8,9,10" {
 				t.Errorf("episode/list: %s %v", r.Method, r.PostForm)
 			}
 			paid := "x"
@@ -35,7 +39,12 @@ func fake(t *testing.T) *KManga {
 				{"episode_id": 1, "title_id": 7, "index": 1, "episode_name": "Chapter 1: Start"},
 				{"episode_id": 3, "title_id": 7, "index": 3, "episode_name": "Chapter 2(1)"},
 				{"episode_id": 4, "title_id": 7, "index": 4, "episode_name": "Chapter 2(2)", "point": 50, "badge": 1, "rental_finish_time": &paid},
-				{"episode_id": 5, "title_id": 7, "index": 5, "episode_name": "Chapter 3", "point": 50, "badge": 1},
+				{"episode_id": 5, "title_id": 7, "index": 5, "episode_name": "Epilogue(1)"},
+				{"episode_id": 6, "title_id": 7, "index": 6, "episode_name": "Epilogue(2)"},
+				{"episode_id": 7, "title_id": 7, "index": 7, "episode_name": "#08 Hash"},
+				{"episode_id": 8, "title_id": 7, "index": 8, "episode_name": "CHAPTER 9 DEATH GAME (PART 2)"},
+				{"episode_id": 9, "title_id": 7, "index": 9, "episode_name": "Chapter 10 Part 1 X"},
+				{"episode_id": 10, "title_id": 7, "index": 10, "episode_name": "Chapter 11", "point": 50, "badge": 1},
 			}}
 		}
 		json.NewEncoder(w).Encode(res)
@@ -53,7 +62,10 @@ func TestChapters(t *testing.T) {
 	if err != nil || len(ms) != 1 || ms[0].ID != "7" {
 		t.Fatalf("search: %v %v", ms, err)
 	}
-	if ms, err = k.Search(context.Background(), "https://kmanga.kodansha.com/title/7/episode/3"); err != nil || ms[0].Title != "Seven" {
+	if ms, err = k.Search(context.Background(), "404"); err != nil || len(ms) != 1 || ms[0].ID != "7" {
+		t.Fatalf("unknown ID should fall back to keyword search: %v %v", ms, err)
+	}
+	if ms, err = k.Search(context.Background(), "https://kmanga.kodansha.com/title/7?utm=x"); err != nil || ms[0].Title != "Seven" {
 		t.Fatalf("url search: %v %v", ms, err)
 	}
 	cs, err := k.Chapters(context.Background(), ms[0])
@@ -64,7 +76,10 @@ func TestChapters(t *testing.T) {
 	for _, c := range cs {
 		got = append(got, c.Num+"|"+c.Title+"|"+c.Date)
 	}
-	want := []string{"2.2||", "2.1||", "1.5|Notice|2024-01-02", "1|Start|"} // 3 is locked
+	want := []string{ // 11 is locked
+		"10.1|X|", "9.2|DEATH GAME (PART 2)|", "8|Hash|", "2.7|Epilogue(2)|", "2.7|Epilogue(1)|",
+		"2.2||", "2.1||", "1.5|Notice|2024-01-02", "1|Start|",
+	}
 	if len(got) != len(want) {
 		t.Fatalf("got %q", got)
 	}
