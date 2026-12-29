@@ -42,6 +42,9 @@ func TestTrackListUntrack(t *testing.T) {
 	if ids, err := s.SeenIDs(ctx, got); err != nil || len(ids) != 3 {
 		t.Fatalf("seen: %v %v", ids, err)
 	}
+	if n, err := s.SeenCounts(ctx); err != nil || len(n) != 1 || n[got.ID] != 3 {
+		t.Fatalf("counts: %v %v", n, err)
+	}
 	if none, err := s.Find(ctx, "Cubari", "abc"); none != nil || err != nil {
 		t.Fatalf("wrong source matched: %v %v", none, err)
 	}

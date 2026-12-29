@@ -46,6 +46,9 @@ func (a *App) Sync(ctx context.Context, w io.Writer, s Src, prune, dryRun bool) 
 			continue
 		}
 		fmt.Fprintln(w, ui.Line("+ ", m.Title, ""))
+		if other, _ := a.DirOwner(ctx, m.Title); other != "" {
+			fmt.Fprintln(w, ui.Line("  ! directory shared with ", other, "; their chapters will mix"))
+		}
 		if !dryRun {
 			if _, err := a.Track(ctx, s, m, TrackOpts{}); err != nil {
 				fmt.Fprintf(w, "  ✗ %v\n", err)

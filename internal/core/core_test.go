@@ -17,16 +17,16 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/browningluke/mangathr/v3/internal/config"
+	"github.com/browningluke/mangathr/v3/internal/hook"
 	"github.com/browningluke/mangathr/v3/internal/source"
 	"github.com/browningluke/mangathr/v3/internal/store"
 )
 
 // fakeSource serves a mutable chapter list; pages come from an httptest server.
 type fakeSource struct {
-	mu      sync.Mutex
-	chs     []source.Chapter
-	pages   string
-	onPages func(source.Chapter) error // optional
+	mu    sync.Mutex
+	chs   []source.Chapter
+	pages string
 }
 
 var fake = &fakeSource{}
@@ -46,12 +46,7 @@ func (f *fakeSource) Chapters(context.Context, source.Manga) ([]source.Chapter, 
 	defer f.mu.Unlock()
 	return append([]source.Chapter(nil), f.chs...), nil
 }
-func (f *fakeSource) Pages(_ context.Context, c source.Chapter) ([]source.Page, error) {
-	if f.onPages != nil {
-		if err := f.onPages(c); err != nil {
-			return nil, err
-		}
-	}
+func (f *fakeSource) Pages(context.Context, source.Chapter) ([]source.Page, error) {
 	return []source.Page{{URL: f.pages}, {URL: f.pages}}, nil
 }
 func (f *fakeSource) Settings() source.Common { return source.Common{} }
@@ -69,7 +64,6 @@ func newApp(t *testing.T, hooks string, sets ...string) (*App, string) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("\x89PNG\r\n\x1a\n")) }))
 	t.Cleanup(srv.Close)
 	fake.pages = srv.URL
-	fake.onPages = nil
 
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config")
@@ -259,25 +253,31 @@ func seenIDs(t *testing.T, a *App) []string {
 	return ids
 }
 
-// An interrupted update (SIGTERM, eviction) must still record the chapters it
-// finished, or the next run downloads them again as "[id]" duplicates.
+// cancelSender cancels the run from a download.chapter hook, i.e. after the
+// chapter's file is in place but before it is marked seen.
+type cancelSender struct{}
+
+var cancelRun func()
+
+func (cancelSender) Send(context.Context, any) error { cancelRun(); return nil }
+
+func init() {
+	hook.Register("cancel", func(*yaml.Node) (hook.Sender, error) { return cancelSender{}, nil })
+}
+
+// An interrupted update (SIGTERM, eviction) must still record a chapter whose
+// file is in place, or the next run downloads it again as an "[id]" duplicate.
 func TestUpdateInterruptedKeepsFinishedChapters(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	a, _ := newApp(t, "  []")
+	cancelRun = cancel
+	a, _ := newApp(t, "  - {type: cancel, name: stop, on: [download.chapter]}")
 	s, _ := a.Source("fake")
 	fake.chs = nil
 	if _, err := a.Track(ctx, s, source.Manga{ID: "m1", Title: "Fake: Series"}, TrackOpts{}); err != nil {
 		t.Fatal(err)
 	}
 	fake.chs = []source.Chapter{ch("2", 2, "A"), ch("1", 1, "A")}
-	fake.onPages = func(c source.Chapter) error {
-		if c.Num == "2" {
-			cancel()
-			return context.Canceled
-		}
-		return nil
-	}
 	ms, _ := a.Tracked(ctx, "", nil)
 	if r := a.Update(ctx, ms, 1, false)[0]; !r.Failed() || r.Results[0].Err != "" {
 		t.Fatalf("%+v", r)

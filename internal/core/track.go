@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 
 	"github.com/browningluke/mangathr/v3/internal/download"
@@ -51,19 +50,31 @@ func (a *App) Track(ctx context.Context, s Src, m source.Manga, o TrackOpts) (*s
 		dir = m.Title
 	}
 	dir = download.Clean(dir)
-	all, err := db.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, t := range all {
-		if strings.EqualFold(t.Mapping, dir) { // case-insensitive filesystems (macOS) collide too
-			slog.Warn("directory already used by another tracked manga; their chapters will mix", "dir", dir, "other", t.Title, "source", t.Source)
-		}
-	}
 	return db.Track(ctx, store.Manga{
 		MangaID: m.ID, Source: s.Display, Title: m.Title, Mapping: dir,
 		FilteredGroups: o.Include, ExcludedGroups: o.Exclude,
 	}, seen)
+}
+
+// DirOwner returns the title of a tracked manga already using dir (cleaned, as
+// track stores it; compared case-insensitively for macOS), or "". Two manga in
+// one directory mix their chapters, so track and sync warn about it.
+func (a *App) DirOwner(ctx context.Context, dir string) (string, error) {
+	db, err := a.DB(ctx)
+	if err != nil {
+		return "", err
+	}
+	all, err := db.List(ctx)
+	if err != nil {
+		return "", err
+	}
+	dir = download.Clean(dir)
+	for _, m := range all {
+		if strings.EqualFold(m.Mapping, dir) {
+			return m.Title, nil
+		}
+	}
+	return "", nil
 }
 
 // Tracked returns tracked manga matching any of queries (exact ID, or title

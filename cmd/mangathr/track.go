@@ -38,9 +38,6 @@ downloads chapters released from now on. Use --from or --all to backfill.`,
 			if err != nil {
 				return err
 			}
-			if err := a.Lock(ctx); err != nil {
-				return err
-			}
 			m, err := pickManga(ctx, s, args[1])
 			if err != nil {
 				return err
@@ -68,7 +65,16 @@ downloads chapters released from now on. Use --from or --all to backfill.`,
 			}
 			fmt.Fprintf(a.Out, "\n  groups:    %s\n  backfill:  %s\n", strings.Join(source.Groups(chs), ", "), backfill(o.all, o.from))
 
+			if other, err := a.DirOwner(ctx, dir); err != nil {
+				return err
+			} else if other != "" {
+				fmt.Fprintf(a.Out, "  warning:   %q already uses this directory; their chapters will mix (use --dir)\n", other)
+			}
+
 			if ok, err := confirm(o.yes, "Track this manga?"); err != nil || !ok {
+				return err
+			}
+			if err := a.Lock(ctx); err != nil {
 				return err
 			}
 			if _, err := a.Track(ctx, s, m, opts); err != nil {
@@ -109,9 +115,6 @@ func untrackCmd() *cobra.Command {
 case-insensitively (substring). With no arguments, pick from a list.`,
 		RunE: withApp(func(cmd *cobra.Command, args []string, a *core.App) error {
 			ctx := cmd.Context()
-			if err := a.Lock(ctx); err != nil {
-				return err
-			}
 			ms, err := a.Tracked(ctx, src, args)
 			if err != nil {
 				return err
@@ -128,6 +131,9 @@ case-insensitively (substring). With no arguments, pick from a list.`,
 				fmt.Fprintf(a.Out, "  %s (%s)\n", m.Title, m.Source)
 			}
 			if ok, err := confirm(yes, fmt.Sprintf("Untrack %d manga?", len(ms))); err != nil || !ok {
+				return err
+			}
+			if err := a.Lock(ctx); err != nil {
 				return err
 			}
 			return a.Untrack(ctx, ms)
@@ -169,13 +175,9 @@ func listCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			counts := make([]int, len(ms))
-			for i, m := range ms {
-				ids, err := db.SeenIDs(ctx, m)
-				if err != nil {
-					return err
-				}
-				counts[i] = len(ids)
+			counts, err := db.SeenCounts(ctx)
+			if err != nil {
+				return err
 			}
 			if global.json {
 				type row struct {
@@ -190,7 +192,7 @@ func listCmd() *cobra.Command {
 				}
 				out := make([]row, len(ms))
 				for i, m := range ms {
-					out[i] = row{m.Source, m.MangaID, m.Title, m.Mapping, counts[i],
+					out[i] = row{m.Source, m.MangaID, m.Title, m.Mapping, counts[m.ID],
 						m.FilteredGroups, m.ExcludedGroups, m.RegisteredOn.Format("2006-01-02")}
 				}
 				return printJSON(out)
@@ -204,7 +206,7 @@ func listCmd() *cobra.Command {
 				for _, g := range m.ExcludedGroups {
 					groups = append(groups, "-"+g)
 				}
-				rows[i] = []string{m.Source, m.Title, m.Mapping, strconv.Itoa(counts[i]), strings.Join(groups, " ")}
+				rows[i] = []string{m.Source, m.Title, m.Mapping, strconv.Itoa(counts[m.ID]), strings.Join(groups, " ")}
 			}
 			ui.Table(os.Stdout, []string{"SOURCE", "TITLE", "DIR", "CHAPTERS", "GROUPS"}, rows)
 			return nil

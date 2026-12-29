@@ -91,8 +91,8 @@ func (a *App) DB(ctx context.Context) (*store.Store, error) {
 	return a.db, a.dbErr
 }
 
-// Lock opens the database and makes this the only run writing to it (and to
-// download.updatePath) until Close. Commands that change tracked manga call it first.
+// Lock opens the database and makes this the only run writing to it until
+// Close. Commands that change tracked manga call it just before writing.
 func (a *App) Lock(ctx context.Context) error {
 	db, err := a.DB(ctx)
 	if err != nil {

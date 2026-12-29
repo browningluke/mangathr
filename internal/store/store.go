@@ -192,6 +192,24 @@ func (s *Store) SeenIDs(ctx context.Context, m *Manga) ([]string, error) {
 		Select(chapter.FieldChapterID).Strings(ctx)
 }
 
+// SeenCounts returns the number of seen chapters per manga row ID, in one query.
+func (s *Store) SeenCounts(ctx context.Context) (map[int]int, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT manga_chapters, COUNT(*) FROM chapters WHERE manga_chapters IS NOT NULL GROUP BY manga_chapters")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int]int{}
+	for rows.Next() {
+		var id, n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
 // Find returns the tracked manga, or nil if it isn't tracked. Source matches case-insensitively.
 func (s *Store) Find(ctx context.Context, source, mangaID string) (*Manga, error) {
 	m, err := s.c.Manga.Query().
