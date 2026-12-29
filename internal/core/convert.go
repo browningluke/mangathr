@@ -65,7 +65,7 @@ func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, o Conver
 	if err := a.Conv.Check(); err != nil {
 		return nil, err
 	}
-	chapters, err := findChapters(paths, o.FollowSymlinks)
+	chapters, err := findChapters(w, paths, o.FollowSymlinks, dryRun)
 	if err != nil {
 		return nil, err
 	}
@@ -100,6 +100,8 @@ func (a *App) Convert(ctx context.Context, w io.Writer, paths []string, o Conver
 			fmt.Fprintln(w, ui.Line("  - ", name, "  (nothing to convert)"))
 		case dryRun:
 			fmt.Fprintln(w, ui.Line(fmt.Sprintf("  would convert %4d page(s), %8s  ", r.Size.Converted, convert.Bytes(r.Size.Before)), name, ""))
+		case r.Size.Converted == 0:
+			fmt.Fprintln(w, ui.Line("  - ", name, "  (kept original)"))
 		default:
 			okLine(w, name, &r.Size)
 		}
@@ -148,11 +150,13 @@ func (a *App) renameConverted(path, tag string, dryRun bool) (string, error) {
 }
 
 // findChapters returns the cbz files and chapter directories (see isChapterDir)
-// under paths. A chapter directory stranded as <name>.old by an interrupted
-// swap is renamed back first, even on dry run. Each path is resolved first. Symlinks
-// met while walking are skipped, or with follow, resolved: folders are walked
-// once each (so cycles end) and chapters are returned by their real path, once.
-func findChapters(paths []string, follow bool) ([]string, error) {
+// under paths. A chapter directory stranded as <name>.old beside <name>.part by
+// an interrupted swap is renamed back first (on dry run, only reported). Folders
+// with images that aren't chapters because of a subfolder are reported to w.
+// Each path is resolved first. Symlinks met while walking are skipped, or with
+// follow, resolved: folders are walked once each (so cycles end) and chapters
+// are returned by their real path, once.
+func findChapters(w io.Writer, paths []string, follow, dryRun bool) ([]string, error) {
 	var out []string
 	walked, found := map[string]bool{}, map[string]bool{} // real paths
 	var walk func(root string) error
@@ -179,17 +183,17 @@ func findChapters(paths []string, follow bool) ([]string, error) {
 					out = append(out, p)
 				}
 			}
-			if n := d.Name(); strings.HasSuffix(n, ".part") || strings.HasSuffix(n, ".old") {
-				if orig := strings.TrimSuffix(p, ".old"); d.IsDir() && orig != p {
-					if _, err := os.Lstat(orig); errors.Is(err, fs.ErrNotExist) {
-						// A run was killed mid-swap: put the original back (its .part is redone).
-						if err := os.Rename(p, orig); err != nil {
-							return err
-						}
-						if isChapterDir(orig) {
-							add(orig)
-						}
+			if n := d.Name(); p != real && (strings.HasSuffix(n, ".part") || strings.HasSuffix(n, ".old")) { // a path given is searched whatever its name
+				if orig, ok := stranded(p, d); ok {
+					if dryRun {
+						fmt.Fprintln(w, ui.PathLine("would restore ", displayDir(orig), " from .old"))
+						return fs.SkipDir
 					}
+					if err := os.Rename(p, orig); err != nil {
+						return err
+					}
+					fmt.Fprintln(w, ui.PathLine("restored ", displayDir(orig), " from .old"))
+					add(orig) // its .part is rebuilt
 				}
 				return skip(d)
 			}
@@ -208,9 +212,13 @@ func findChapters(paths []string, follow bool) ([]string, error) {
 				}
 				return nil
 			}
-			if isChapterDir(p) {
+			ok, sub := isChapterDir(p)
+			if ok {
 				add(p)
 				return fs.SkipDir
+			}
+			if sub != "" {
+				fmt.Fprintln(w, ui.PathLine("skipped ", displayDir(p), ": images beside subfolder "+sub))
 			}
 			return nil
 		})
@@ -238,6 +246,23 @@ func displayDir(dir string) string {
 	return dir
 }
 
+// stranded reports whether p is a chapter directory left as <orig>.old by a
+// swap that was killed between its renames: <orig>.part exists, <orig> doesn't.
+func stranded(p string, d fs.DirEntry) (orig string, ok bool) {
+	orig = strings.TrimSuffix(p, ".old")
+	if !d.IsDir() || orig == p {
+		return "", false
+	}
+	if _, err := os.Lstat(orig); !errors.Is(err, fs.ErrNotExist) {
+		return "", false
+	}
+	if _, err := os.Lstat(orig + ".part"); err != nil {
+		return "", false
+	}
+	isCh, _ := isChapterDir(p)
+	return orig, isCh
+}
+
 func skip(d fs.DirEntry) error {
 	if d.IsDir() {
 		return fs.SkipDir
@@ -246,23 +271,35 @@ func skip(d fs.DirEntry) error {
 }
 
 // isChapterDir reports whether dir is a chapter of loose images: it has images
-// directly inside and no cbz files or subfolders. A folder holding cbz files or
-// folders is a series or library folder, even with a cover.jpg beside its
-// chapters; its loose images are left alone (a chapter is rebuilt flat, so
-// treating it as one would drop its subfolders).
-func isChapterDir(dir string) bool {
+// directly inside and no cbz files or subfolders (other than OS caches; see
+// osFolder). A folder holding cbz files or folders is a series or library
+// folder, even with a cover.jpg beside its chapters; its loose images are left
+// alone, since a chapter is rebuilt flat and would lose its subfolders. sub names
+// the subfolder that stopped a folder of images (and no cbz files) being one.
+func isChapterDir(dir string) (ok bool, sub string) {
 	ents, _ := os.ReadDir(dir)
 	images := false
 	for _, e := range ents {
 		switch {
-		case e.IsDir(), strings.EqualFold(filepath.Ext(e.Name()), ".cbz"):
-			return false
+		case strings.EqualFold(filepath.Ext(e.Name()), ".cbz"):
+			return false, ""
+		case e.IsDir():
+			if !osFolder(e.Name()) {
+				sub = e.Name()
+			}
 		case isImage(e.Name()):
 			images = true
 		}
 	}
-	return images
+	if !images {
+		return false, ""
+	}
+	return sub == "", sub
 }
+
+// osFolder reports folders the OS or NAS adds (.thumbnails, Synology's @eaDir):
+// they don't stop a folder being a chapter, and aren't kept when it's rebuilt.
+func osFolder(name string) bool { return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "@") }
 
 // entry is one file of a chapter. Its bytes are read only when needed, so a
 // chapter is never held in memory whole: at most `workers` pages are in flight.
@@ -361,6 +398,9 @@ func openChapter(path string, isDir bool) (entries []entry, release func() error
 			info, err := e.Info()
 			if err != nil {
 				return nil, nil, err
+			}
+			if info.IsDir() && osFolder(e.Name()) {
+				continue
 			}
 			if info.IsDir() { // never rebuild (and so delete) a folder we can't copy whole
 				return nil, nil, fmt.Errorf("%s: has a subfolder (%s)", filepath.Base(path), e.Name())

@@ -196,7 +196,7 @@ func TestFindChaptersSymlinks(t *testing.T) {
 		{"a chapter directory given directly", []string{filepath.Join(other, "Loose")}, false, []string{real(filepath.Join(other, "Loose"))}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := findChapters(c.paths, c.follow)
+			got, err := findChapters(io.Discard, c.paths, c.follow, false)
 			slices.Sort(got)
 			slices.Sort(c.want)
 			if err != nil || !slices.Equal(got, c.want) {
@@ -215,7 +215,7 @@ func TestFindChaptersSeriesFolder(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, "Loose"), 0o755)
 	os.WriteFile(filepath.Join(dir, "Loose", "01.png"), []byte("x"), 0o644)
 	t.Chdir(dir)
-	got, err := findChapters([]string{"."}, false)
+	got, err := findChapters(io.Discard, []string{"."}, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestFindChaptersSkipsFolderWithSubfolders(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "01.jpg"), []byte("x"), 0o644)
 	os.MkdirAll(filepath.Join(dir, "extras"), 0o755)
 	os.WriteFile(filepath.Join(dir, "extras", "notes.txt"), []byte("x"), 0o644)
-	got, err := findChapters([]string{dir}, false)
+	got, err := findChapters(io.Discard, []string{dir}, false, false)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("found %v %v, want nothing", got, err)
 	}
@@ -266,14 +266,59 @@ func TestConvertKeepsOriginalWhenNothingShrinks(t *testing.T) {
 	old := time.Now().Add(-time.Hour).Truncate(time.Second)
 	os.Chtimes(cbz, old, old)
 	a, _ := newApp(t, "  []", append(encoder(`cat "$0" "$0" > "$1"`), "download.convert.keep=smaller")...)
-	rs, err := a.Convert(context.Background(), io.Discard, []string{cbz}, ConvertOpts{})
-	if err != nil || len(rs) != 1 || rs[0].Err != "" || rs[0].Size.Kept != 1 {
-		t.Fatalf("%+v %v", rs, err)
+	var out bytes.Buffer
+	rs, err := a.Convert(context.Background(), &out, []string{cbz}, ConvertOpts{})
+	if err != nil || len(rs) != 1 || rs[0].Err != "" || rs[0].Size.Kept != 1 || !strings.Contains(out.String(), "(kept original)") {
+		t.Fatalf("%+v %v\n%s", rs, err, out.String())
 	}
 	if fi, _ := os.Stat(cbz); !fi.ModTime().Equal(old) {
 		t.Fatal("original rewritten")
 	}
 	if _, err := os.Stat(cbz + ".part"); err == nil {
 		t.Fatal(".part left behind")
+	}
+}
+
+// Only a chapter folder stranded beside its .part is restored: not a lone
+// backup, not the folder given, and not on dry run.
+func TestConvertLeavesOtherOldFolders(t *testing.T) {
+	root, _ := filepath.EvalSymlinks(t.TempDir())
+	lib := filepath.Join(root, "Library.old") // the path given
+	os.MkdirAll(filepath.Join(lib, "backup.old"), 0o755) // no .part beside it
+	os.WriteFile(filepath.Join(lib, "backup.old", "01.png"), []byte("png"), 0o644)
+	os.MkdirAll(filepath.Join(lib, "002.old"), 0o755) // a killed swap
+	os.WriteFile(filepath.Join(lib, "002.old", "01.png"), []byte("png"), 0o644)
+	os.MkdirAll(filepath.Join(lib, "002.part"), 0o755)
+	writeCBZ(t, filepath.Join(lib, "001.cbz"), map[string]string{"01.jxl": "x"})
+	a, _ := newApp(t, "  []", encoder(halve)...)
+	var out bytes.Buffer
+	if _, err := a.Convert(context.Background(), &out, []string{lib}, ConvertOpts{DryRun: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(lib, "002.old")); err != nil || !strings.Contains(out.String(), "would restore") {
+		t.Fatalf("dry run restored: %v\n%s", err, out.String())
+	}
+	if _, err := a.Convert(context.Background(), io.Discard, []string{lib}, ConvertOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{lib, filepath.Join(lib, "backup.old"), filepath.Join(lib, "002")} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// NAS and OS cache folders don't stop a folder being a chapter, and aren't kept.
+func TestConvertIgnoresOSFolders(t *testing.T) {
+	ch, _ := filepath.EvalSymlinks(t.TempDir())
+	os.WriteFile(filepath.Join(ch, "01.png"), []byte("pngpngpng"), 0o644)
+	os.MkdirAll(filepath.Join(ch, "@eaDir"), 0o755)
+	a, _ := newApp(t, "  []", encoder(halve)...)
+	rs, err := a.Convert(context.Background(), io.Discard, []string{ch}, ConvertOpts{})
+	if err != nil || len(rs) != 1 || rs[0].Err != "" {
+		t.Fatalf("%+v %v", rs, err)
+	}
+	if _, err := os.Stat(filepath.Join(ch, "01.jxl")); err != nil {
+		t.Fatal(err)
 	}
 }
