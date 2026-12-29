@@ -9,9 +9,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/browningluke/mangathr/v3/internal/httpx"
 	"github.com/browningluke/mangathr/v3/internal/source"
 )
 
@@ -262,19 +264,24 @@ func TestListed(t *testing.T) {
 }
 
 func TestReport(t *testing.T) {
-	reports := make(chan map[string]any, 4)
+	reports := make(chan map[string]any, 8)
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/at-home/server/c":
-			fmt.Fprintf(w, `{"baseUrl":%q,"chapter":{"hash":"h","data":["1.png","2.png"]}}`, srv.URL)
+			fmt.Fprintf(w, `{"baseUrl":%q,"chapter":{"hash":"h","data":["1.png","2.png","slow.png"]}}`, srv.URL)
 		case "/report":
 			var rep map[string]any
 			json.NewDecoder(r.Body).Decode(&rep)
+			rep["ua"] = r.UserAgent()
 			reports <- rep
 		case "/data/h/1.png":
 			w.Header().Set("X-Cache", "HIT from cache")
 			w.Write([]byte("image"))
+		case "/data/h/2.png":
+			w.WriteHeader(http.StatusBadGateway)
+		case "/data/h/slow.png":
+			<-r.Context().Done()
 		default:
 			http.NotFound(w, r)
 		}
@@ -283,24 +290,56 @@ func TestReport(t *testing.T) {
 	s, _ := New(nil)
 	m := s.(*MangaDex)
 	m.api = srv.URL
-	m.images.Retries = 0
 	m.images.HTTP.Transport = reporter{next: http.DefaultTransport, url: srv.URL + "/report"}
+	next := func() map[string]any {
+		t.Helper()
+		select {
+		case rep := <-reports:
+			return rep
+		case <-time.After(5 * time.Second):
+			t.Fatal("no report")
+			return nil
+		}
+	}
 
 	ctx := context.Background()
 	pages, err := m.Pages(ctx, source.Chapter{ID: "c"})
-	if err != nil || len(pages) != 2 {
+	if err != nil || len(pages) != 3 {
 		t.Fatalf("pages: %+v %v", pages, err)
 	}
-	if _, err := pages[0].Fetch(ctx); err != nil {
+	if _, err := pages[0].Fetch(ctx, 0); err != nil {
 		t.Fatal(err)
 	}
-	if rep := <-reports; rep["success"] != true || rep["cached"] != true || rep["bytes"] != 5.0 || rep["url"] != pages[0].URL {
+	if rep := next(); rep["success"] != true || rep["cached"] != true || rep["bytes"] != 5.0 ||
+		rep["url"] != pages[0].URL || rep["ua"] != httpx.UserAgent {
 		t.Errorf("success report: %v", rep)
 	}
-	if _, err := pages[1].Fetch(ctx); err == nil {
-		t.Fatal("want 404")
+	// Every attempt is reported, and the downloader's retry count is used.
+	if _, err := pages[1].Fetch(ctx, 1); err == nil {
+		t.Fatal("want 502")
 	}
-	if rep := <-reports; rep["success"] != false || rep["cached"] != false {
-		t.Errorf("failure report: %v", rep)
+	for range 2 {
+		if rep := next(); rep["success"] != false || rep["cached"] != false {
+			t.Errorf("failure report: %v", rep)
+		}
+	}
+	// A timeout is the server's failure; a cancellation (a sibling page failed) is ours.
+	tctx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer cancel()
+	if _, err := pages[2].Fetch(tctx, 0); err == nil {
+		t.Fatal("want timeout")
+	}
+	if rep := next(); rep["success"] != false {
+		t.Errorf("timeout report: %v", rep)
+	}
+	cctx, cancel := context.WithCancel(ctx)
+	time.AfterFunc(100*time.Millisecond, cancel)
+	if _, err := pages[2].Fetch(cctx, 0); err == nil {
+		t.Fatal("want cancel")
+	}
+	select {
+	case rep := <-reports:
+		t.Errorf("cancelled fetch reported: %v", rep)
+	case <-time.After(300 * time.Millisecond):
 	}
 }

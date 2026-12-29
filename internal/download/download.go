@@ -160,7 +160,7 @@ func (d *Downloader) write(ctx context.Context, w Writer, pages []source.Page, j
 			var b []byte
 			var err error
 			if p.Fetch != nil {
-				b, err = p.Fetch(ctx)
+				b, err = p.Fetch(ctx, d.http.Retries)
 			} else {
 				b, err = d.http.Get(ctx, p.URL, nil)
 			}

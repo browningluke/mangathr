@@ -28,10 +28,10 @@ type Chapter struct {
 }
 
 // Page is one image. Fetch, if set, downloads it instead of a plain GET of URL
-// (e.g. to report the fetch). Decode, if set, transforms the downloaded bytes (e.g. decryption).
+// (e.g. to report the fetch), retrying up to retries times (download.retries). Decode, if set, transforms the downloaded bytes (e.g. decryption).
 type Page struct {
 	URL    string
-	Fetch  func(context.Context) ([]byte, error)
+	Fetch  func(ctx context.Context, retries int) ([]byte, error)
 	Decode func([]byte) ([]byte, error)
 }
 

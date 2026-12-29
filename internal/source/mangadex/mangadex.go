@@ -73,9 +73,9 @@ func New(n *yaml.Node) (source.Source, error) {
 	}
 	atHome := httpx.New(0, 4)
 	atHome.Limiter = rate.NewLimiter(rate.Every(1500*time.Millisecond), 40)
-	// ponytail: page fetches retry here (download.retries doesn't reach sources), on the same
-	// server. MangaDex suggests asking at-home/server for a new one after a failure instead.
-	images := httpx.New(0, 5)
+	// ponytail: retries go to the same server; MangaDex suggests asking at-home/server
+	// for a new one after a failure instead.
+	images := httpx.New(0, 0)
 	images.HTTP.Transport = reporter{next: http.DefaultTransport, url: "https://api.mangadex.network/report"}
 	return &MangaDex{
 		cfg:    c,
@@ -289,7 +289,11 @@ func (m *MangaDex) Pages(ctx context.Context, c source.Chapter) ([]source.Page, 
 	pages := make([]source.Page, len(files))
 	for i, f := range files {
 		u := strings.Join([]string{res.BaseURL, kind, res.Chapter.Hash, f}, "/")
-		pages[i] = source.Page{URL: u, Fetch: func(ctx context.Context) ([]byte, error) { return m.images.Get(ctx, u, nil) }}
+		pages[i] = source.Page{URL: u, Fetch: func(ctx context.Context, retries int) ([]byte, error) {
+			c := *m.images
+			c.Retries = retries
+			return c.Get(ctx, u, nil)
+		}}
 	}
 	return pages, nil
 }
