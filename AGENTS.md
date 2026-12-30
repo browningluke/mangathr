@@ -14,7 +14,7 @@ The module's minimum is **Go 1.26** (the patched `golang.org/x` packages need it
 
 Docker: `docker/build/Dockerfile` has one Go build stage and two image targets: `mini` (distroless, default/last stage) and `jxl` (alpine + libjxl-tools). `.github/workflows/docker-publish.yml` builds both as a matrix, after `test.yml` (`make test`, also run on every branch push and PR) passes. `latest`/`mini`/`jxl` move only on release tags; branches publish `<branch>[-variant]`, and every build also gets `sha-<short>[-variant]`. A new variant means a new stage plus a matrix entry, and the README tag table.
 
-Version info is injected with `-ldflags "-X main.version=… -X main.commit=…"` (`make build VERSION=… COMMIT=…`). `.dockerignore` keeps `.git` out of the Docker build, so the workflow passes both as build args. Locally, add `--build-arg COMMIT=$(git rev-parse --short HEAD)` or the image reports commit `none`. `go install` builds have no ldflags, so `main` takes their version from the build info (commit stays `none`).
+Version info is injected with `-ldflags "-X main.version=… -X main.commit=…"` (`make build VERSION=… COMMIT=…`). `.dockerignore` keeps `.git` out of the Docker build, so the workflow passes both as build args. Locally, add `--build-arg COMMIT=$(git rev-parse --short HEAD)` or the image's version has no commit. `go install` builds have no ldflags, so `main` takes their version from the build info (which has no commit).
 
 ## Regenerating code
 

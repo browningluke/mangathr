@@ -58,12 +58,16 @@ func main() {
 }
 
 func root() *cobra.Command {
+	v := version
+	if commit != "none" {
+		v += " (" + commit + ")"
+	}
 	cmd := &cobra.Command{
 		Use:           "mangathr",
 		Short:         "Download manga chapters and keep tracked series up to date",
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		Version:       version + " (" + commit + ")",
+		Version:       v,
 	}
 	f := cmd.PersistentFlags()
 	f.StringVar(&global.config, "config", "", "config file (default $MANGATHR_CONFIG, else $XDG_CONFIG_HOME/mangathr/config)")
