@@ -21,7 +21,7 @@ ARG VERSION COMMIT
 RUN make build VERSION=${VERSION} COMMIT=${COMMIT}
 
 ## jxl: Alpine with libjxl-tools. Conversion stays off until download.convert.command is set.
-FROM alpine:3.23 AS jxl
+FROM alpine:3.25 AS jxl
 
 RUN apk add --no-cache libjxl-tools ca-certificates tzdata
 COPY --from=build /app/bin/mangathr /mangathr
