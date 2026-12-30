@@ -4,6 +4,18 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+  # v2 only gets security updates: one grouped PR, no major versions
+  - package-ecosystem: "gomod"
+    directory: "/"
+    target-branch: "v2"
+    schedule:
+      interval: "weekly"
+    groups:
+      v2-dependencies:
+        patterns: [ "*" ]
+    ignore:
+      - dependency-name: "*"
+        update-types: [ "version-update:semver-major" ]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
