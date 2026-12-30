@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strings"
 	"syscall"
 
@@ -37,6 +38,11 @@ var global struct {
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if version == "dev" && commit == "none" { // not built by make: `go install` records the module version instead
+		if i, ok := debug.ReadBuildInfo(); ok && strings.HasPrefix(i.Main.Version, "v") {
+			version = i.Main.Version
+		}
+	}
 	httpx.UserAgent = "mangathr/" + version
 
 	err := root().ExecuteContext(ctx)
@@ -52,12 +58,16 @@ func main() {
 }
 
 func root() *cobra.Command {
+	v := version
+	if commit != "none" {
+		v += " (" + commit + ")"
+	}
 	cmd := &cobra.Command{
 		Use:           "mangathr",
 		Short:         "Download manga chapters and keep tracked series up to date",
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		Version:       version + " (" + commit + ")",
+		Version:       v,
 	}
 	f := cmd.PersistentFlags()
 	f.StringVar(&global.config, "config", "", "config file (default $MANGATHR_CONFIG, else $XDG_CONFIG_HOME/mangathr/config)")
