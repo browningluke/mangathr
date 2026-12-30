@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"unicode/utf8"
@@ -72,22 +73,29 @@ func MergeSlices[K comparable](slices ...[]K) []K {
 	return result
 }
 
+// PadString left-pads the integer part of s with zeros, keeping everything after the first dot.
 func PadString(s string, length int) string {
-	stringSlice := strings.Split(s, ".")
-	s = stringSlice[0]
+	whole, rest, hasRest := strings.Cut(s, ".")
 
-	if utf8.RuneCountInString(s) >= length {
-		if len(stringSlice) > 1 {
-			s += "." + stringSlice[1]
-		}
-		return s
+	if n := utf8.RuneCountInString(whole); n < length {
+		whole = strings.Repeat("0", length-n) + whole
 	}
+	if hasRest {
+		return whole + "." + rest
+	}
+	return whole
+}
 
-	rString := strings.Repeat("0", length-utf8.RuneCountInString(s)) + s
-	if len(stringSlice) > 1 {
-		rString += "." + stringSlice[1]
+var leadingNumRe = regexp.MustCompile(`^\d+(?:\.\d+)?`)
+
+// ChapterSortNum turns a chapter number into a sortable float. Sources publish odd
+// numbers ("69.69.69", "12a"); those sort by their leading number, else 0.
+func ChapterSortNum(num string) float64 {
+	f, err := strconv.ParseFloat(num, 64)
+	if err != nil {
+		f, _ = strconv.ParseFloat(leadingNumRe.FindString(strings.TrimSpace(num)), 64)
 	}
-	return rString
+	return f
 }
 
 func ExtractDate(dirtyDate string) string {

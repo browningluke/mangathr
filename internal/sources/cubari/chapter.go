@@ -180,15 +180,6 @@ func (m *Scraper) parseChapters() ([]manga.Chapter, *logging.ScraperError) {
 			// Add group tag to chapter title
 			fullTitle += fmt.Sprintf(" [%s]", m.manga.Groups[groupNum])
 
-			sortNum, err := strconv.ParseFloat(chapterNum, 64)
-			if err != nil {
-				return []manga.Chapter{}, &logging.ScraperError{
-					Error:   err,
-					Message: "An error occurred while getting chapters",
-					Code:    0,
-				}
-			}
-
 			link := fmt.Sprintf("%s/%s", m.provider.sourceURL, m.manga.Slug)
 			if m.provider == GIST {
 				link += fmt.Sprintf("/%s/%s", v.Volume, chapterNum)
@@ -198,7 +189,7 @@ func (m *Scraper) parseChapters() ([]manga.Chapter, *logging.ScraperError) {
 
 			allChaps = append(allChaps, manga.Chapter{
 				ID:        chapterID,
-				SortNum:   sortNum,
+				SortNum:   utils.ChapterSortNum(chapterNum),
 				RawTitle:  title,
 				FullTitle: fullTitle,
 				Metadata: manga.Metadata{
