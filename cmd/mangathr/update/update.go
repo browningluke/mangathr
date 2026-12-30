@@ -89,7 +89,8 @@ func (o *updateOpts) run(cfg *config.Config) {
 
 		if err != nil {
 			logging.Errorln(err)
-			ui.Error("Skipping... An error occurred while searching for ", manga.Title)
+			ui.Errorf("\rSkipping  %s: %s\n", manga.Title, err.Message)
+			stats.errors++
 		}
 
 		// Update stats

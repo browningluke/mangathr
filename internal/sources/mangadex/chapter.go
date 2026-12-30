@@ -88,31 +88,12 @@ func getMangaFeed(mangaID string, languages, ratings []string) ([]mangaFeedRespo
 	-- Chapter parsing --
 */
 
-// parseChapterNum: parses chapter number as both string and float
-func parseChapterNum(chapterNum string) (string, float64, *logging.ScraperError) {
-	var numFloat float64
-
+// parseChapterNum: returns chapter number as both string and sortable float
+func parseChapterNum(chapterNum string) (string, float64) {
 	if chapterNum == "" {
-		numFloat = 0
-	} else {
-		parsedFloat, err := strconv.ParseFloat(chapterNum, 64)
-		numFloat = parsedFloat
-		if err != nil {
-			return "", 0.0, &logging.ScraperError{
-				Error:   err,
-				Message: "An error occurred while parsing chapter number",
-				Code:    0,
-			}
-		}
+		return "0", 0
 	}
-
-	// Extract number
-	num := chapterNum
-	if chapterNum == "" {
-		num = "0"
-	}
-
-	return num, numFloat, nil
+	return chapterNum, utils.ChapterSortNum(chapterNum)
 }
 
 func (m *Scraper) parseGroups(data mangaFeedData) []string {
@@ -178,10 +159,7 @@ func (m *Scraper) scrapeChapters() ([]manga.Chapter, *logging.ScraperError) { //
 		// For each chapter in page
 		for _, item := range mangaFeedResp.Data {
 
-			numString, numFloat, err := parseChapterNum(item.Attributes.Chapter)
-			if err != nil {
-				return []manga.Chapter{}, err
-			}
+			numString, numFloat := parseChapterNum(item.Attributes.Chapter)
 
 			groups := m.parseGroups(item)
 
