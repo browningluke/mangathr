@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strings"
 	"syscall"
 
@@ -37,6 +38,11 @@ var global struct {
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if version == "dev" && commit == "none" { // not built by make: `go install` records the module version instead
+		if i, ok := debug.ReadBuildInfo(); ok && strings.HasPrefix(i.Main.Version, "v") {
+			version = i.Main.Version
+		}
+	}
 	httpx.UserAgent = "mangathr/" + version
 
 	err := root().ExecuteContext(ctx)
