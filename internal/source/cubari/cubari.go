@@ -35,7 +35,7 @@ type provider struct {
 
 var providers = map[string]provider{
 	"gist":     {link: "https://cubari.moe/read/gist", trackable: true},
-	"imgchest": {link: "https://imgchest.com", trackable: true},
+	"imgchest": {link: "https://imgchest.com/p", trackable: true},
 	"imgur":    {link: "https://imgur.com/a", re: regexp.MustCompile(`^(?:https?://)?imgur\.com/a/([a-zA-Z0-9]{4,8})/?$`)},
 	"nhentai":  {link: "https://nhentai.net/g", re: regexp.MustCompile(`^(?:(?:https?://)?nhentai\.net/g/)?(\d{1,8})/?$`)},
 }
@@ -117,6 +117,7 @@ func (c *Cubari) fetch(ctx context.Context, id string) (*series, error) {
 	if err := c.http.JSON(ctx, fmt.Sprintf("%s/read/api/%s/series/%s/", c.site, p, url.PathEscape(slug)), s); err != nil {
 		return nil, err
 	}
+	s.Title = cmp.Or(strings.TrimSpace(s.Title), p+" "+slug) // imgur/imgchest albums can be untitled
 	c.mu.Lock()
 	c.series[p+"~"+slug] = s
 	c.mu.Unlock()

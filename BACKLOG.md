@@ -5,7 +5,6 @@ What's left after the 2026-12-29 review. The fixed items were merged into v3 fro
 ## Open
 
 - [ ] **Run both images as non-root.** Use distroless `nonroot` and set `USER` in the jxl stage. Existing volumes need `fsGroup` or a one-off `chown`; document that.
-- [ ] **Cubari imgchest `<Web>` link may be wrong.** `https://imgchest.com/<slug>` vs `/p/<slug>`. Not confirmed against the site. `internal/source/cubari/cubari.go:38`.
 - [ ] **`convert --rename` uses only the global `download.template`.** It ignores per-source `template` overrides. Fixing this needs the folder's source, which means a DB lookup by folder name.
 - [ ] **`keep: smaller` re-encodes kept pages on every run.** The swap is skipped now, but the work isn't. Record kept pages, in ComicInfo or a sidecar.
 - [ ] **Manga removed upstream may show "0 new" forever.** `update` no longer calls `Lookup`, so this depends on whether the source's chapter feed errors. Check MangaDex's response for a deleted title.
