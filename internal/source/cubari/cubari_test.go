@@ -20,6 +20,8 @@ func fake(t *testing.T) *Cubari {
 			  "chapters":{
 			    "1":{"volume":"1","title":"Start","groups":{"1":["https://i/1.png","https://i/2.png"]},"release_date":{"1":1672531200}},
 			    "1.5":{"volume":"1","title":"","groups":{"1":"/proxy/x","2":[{"src":"https://i/3.png"}]},"release_date":{"2":"1672617600"}}}}`)
+		case "/read/api/imgchest/series/xyz/":
+			fmt.Fprint(w, `{"title":null,"groups":{"1":"imgchest"},"chapters":{"1":{"groups":{"1":["https://i/1.png"]}}}}`)
 		case "/proxy/x":
 			fmt.Fprint(w, `[{"description":"","src":"https://i/p.png"}]`)
 		default:
@@ -75,6 +77,19 @@ func TestCubari(t *testing.T) {
 		if err != nil || pages[len(pages)-1].URL != want {
 			t.Errorf("%s: %+v %v", id, pages, err)
 		}
+	}
+}
+
+// Untitled albums need distinct names, or they'd share a directory and be skipped as already downloaded.
+func TestUntitled(t *testing.T) {
+	c := fake(t)
+	m, err := c.Lookup(context.Background(), "imgchest~xyz")
+	if err != nil || m.Title != "imgchest xyz" {
+		t.Errorf("%+v %v", m, err)
+	}
+	chs, err := c.Chapters(context.Background(), m)
+	if err != nil || len(chs) != 1 || chs[0].URL != "https://imgchest.com/p/xyz" {
+		t.Errorf("%+v %v", chs, err)
 	}
 }
 
