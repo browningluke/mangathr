@@ -102,6 +102,15 @@ New **events** go in the `events` list in `hook.go` and are fired from `core`.
 - Prefer the stdlib. Don't add a dependency for something a few lines can do.
 - Tests are table-driven or use `httptest`; `core` tests use a fake source registered in the test file. Run `make test` before committing.
 
+## Releasing
+
+Every time you tag or release a version, open a PR in [`browningluke/homebrew-tap`](https://github.com/browningluke/homebrew-tap) that updates `tag` and `revision` (the tagged commit's full SHA):
+
+- v3 releases: `Formula/mangathr.rb`
+- v2 releases: `Formula/mangathr@2.rb`
+
+If both change, open one PR for each, so the tap's CI doesn't install both at once.
+
 ## Keeping This File Up-to-Date
 
 Update this file when you add a source, metadata agent, hook type or event; when you change the build, config loading or the DB invariants above; or when you introduce a new extension point. Stale instructions are worse than none.
